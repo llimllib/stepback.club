@@ -16,8 +16,22 @@ repo; it isn't part of the Astro site.
 
 - **Visitors, not hits.** Crawlers make hits nearly meaningless. A
   visitor is a distinct IP + user agent, goaccess's definition; in a
-  window (7d, 30d) someone who comes back on three days counts once. No
-  bot filtering beyond that: the volume is low.
+  window (7d, 30d) someone who comes back on three days counts once.
+- **Known bots get their own section** (Nov 2026). A scraper loading
+  every page in headless Chrome through a proxy pool, one request per IP,
+  sent 60k page views a day, and Meta's crawler 20k, against about 100
+  people. `bot()` names a request's bot or returns None, and every other
+  section leaves bots out. It names three kinds: a user agent that
+  doesn't start with `Mozilla/` (curl, Bridgy Fed), one that declares
+  itself (`bot`, `crawler`, `spider`, `externalagent`...; named by its
+  `compatible;` token), and fingerprints of scrapers posing as browsers.
+  It runs when the report is written, not at ingest, so a new rule
+  covers the whole history. `Sec-Fetch-Site` (since Nov 20 2026) and
+  `Sec-CH-UA-Platform` (since Nov 30) are stored for fingerprints; older
+  rows have ''. A second scraper from Nov 27, Mac Chrome/145 at 19k page
+  views a day, sends the platform as `Mac OS X` unquoted, which no real
+  browser does. Caddy blocks both scrapers and Meta's crawler
+  (`~/code/Newsite/ops/Caddyfile`), and blocked requests aren't stored.
 - **Keep our own history.** Every site on the server shares
   `/var/log/caddy/access.log` (10MB × 10 rolls), which holds about four
   days. So an hourly script appends /nba page requests to SQLite
@@ -43,5 +57,5 @@ repo; it isn't part of the Astro site.
 
 ## Not doing
 
-Bot filtering, sessions, query-string (team/season) breakdowns, a page
+Sessions, query-string (team/season) breakdowns, a page
 in the Astro site. Revisit if the numbers get noisy.

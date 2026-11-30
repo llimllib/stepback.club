@@ -9,11 +9,13 @@ library only, Python 3.8 (the server's).
 from __future__ import annotations
 
 import argparse
+import functools
 import glob
 import gzip
 import html
 import json
 import os
+import re
 import sqlite3
 import sys
 import time
@@ -36,10 +38,93 @@ CREATE TABLE IF NOT EXISTS requests (
   query TEXT NOT NULL,
   referrer TEXT NOT NULL,
   status INTEGER NOT NULL,
+  fetch_site TEXT NOT NULL DEFAULT '',
+  platform TEXT NOT NULL DEFAULT '',
   UNIQUE (ts, ip, path)
 );
 CREATE INDEX IF NOT EXISTS requests_ts ON requests (ts);
 """
+
+
+def migrate(db: sqlite3.Connection) -> None:
+    """Add columns a database from an older version lacks."""
+    columns = {row[1] for row in db.execute("PRAGMA table_info(requests)")}
+    if "fetch_site" not in columns:
+        # Sec-Fetch-Site, stored since Nov 2026; '' on older rows
+        db.execute(
+            "ALTER TABLE requests ADD COLUMN fetch_site TEXT NOT NULL DEFAULT ''"
+        )
+        db.commit()
+    if "platform" not in columns:
+        # Sec-CH-UA-Platform, stored since Nov 30 2026; '' on older rows
+        db.execute("ALTER TABLE requests ADD COLUMN platform TEXT NOT NULL DEFAULT ''")
+        db.commit()
+
+
+# Known bots. Classified when the report is written, not at ingest, so a new
+# rule applies to the whole history
+
+# A scraper (Oct 2026 on) loading every page in headless Chrome through a
+# proxy pool, one request per IP. Its user agent tracks Chrome's releases,
+# so the version isn't part of the match. It claims a Google referrer on a
+# navigation with Sec-Fetch-Site: none, which no real click sends; rows from
+# before fetch_site was stored have '' and match on the rest
+SCRAPER_UA = re.compile(
+    r"Mozilla/5\.0 \(X11; Linux x86_64\) AppleWebKit/537\.36 "
+    r"\(KHTML, like Gecko\) Chrome/\d+\.0\.0\.0 Safari/537\.36"
+)
+SCRAPER = "scraper: Linux Chrome, fake Google referrer"
+
+# A second scraper (Nov 27 2026 on), Mac Chrome/145 through a proxy pool,
+# no referrer. It sends Sec-CH-UA-Platform as Mac OS X, unquoted; Chrome
+# sends "macOS" in quotes and Safari doesn't send it. Rows from before
+# platform was stored have '' and match on the user agent, an empty
+# referrer and Sec-Fetch-Site: none
+FAKE_MAC_PLATFORM = "Mac OS X"
+FAKE_MAC_UA = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/145.0.0.0 Safari/537.36"
+)
+FAKE_MAC = "scraper: Mac Chrome, unquoted platform"
+
+# A client that names itself as a bot, crawler or fetcher
+DECLARED = re.compile(
+    r"[\w.-]*(?:bot|crawler|spider|externalagent|webindexer|externalhit"
+    r"|scout|proxy|headless)\b[\w.-]*",
+    re.IGNORECASE,
+)
+
+
+@functools.lru_cache(maxsize=None)
+def bot(ua: str, referrer: str, fetch_site: str, platform: str) -> str | None:
+    """The name of the known bot that sent a request, or None."""
+    if platform == FAKE_MAC_PLATFORM or (
+        platform == "" and ua == FAKE_MAC_UA and referrer == "" and fetch_site == "none"
+    ):
+        return FAKE_MAC
+    if (
+        SCRAPER_UA.fullmatch(ua)
+        and referrer == "https://www.google.com/"
+        and fetch_site in ("", "none")
+    ):
+        return SCRAPER
+    if not ua:
+        return "(no user agent)"
+    # every browser's user agent starts with Mozilla/; curl, python and
+    # fetchers like Bridgy Fed's don't
+    if not ua.startswith("Mozilla/"):
+        return re.split(r"[/ (;]", ua, maxsplit=1)[0] or ua[:40]
+    m = DECLARED.search(ua)
+    if not m:
+        return None
+    # a crawler's own name is the token after "compatible;", if it has one;
+    # the match may be in its URL
+    named = re.search(r"compatible; ?([A-Za-z][\w.-]*)", ua)
+    return named.group(1) if named else m.group(0)
+
+
+HUMAN = "bot(ua, referrer, fetch_site, platform) IS NULL"
+BOT = "bot(ua, referrer, fetch_site, platform) IS NOT NULL"
 
 
 def is_page(path: str) -> bool:
@@ -82,6 +167,8 @@ def parse(line: str) -> tuple | None:
             query,
             first(headers, "Referer"),
             entry["status"],
+            first(headers, "Sec-Fetch-Site"),
+            first(headers, "Sec-Ch-Ua-Platform"),
         )
     except (ValueError, KeyError, TypeError):
         return None
@@ -94,7 +181,7 @@ def ingest(db: sqlite3.Connection, paths: list[str]) -> int:
         with opener(path, "rt", encoding="utf-8", errors="replace") as f:
             rows = (row for row in map(parse, f) if row)
             db.executemany(
-                "INSERT OR IGNORE INTO requests VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows,
             )
     db.commit()
@@ -122,26 +209,22 @@ def num(n: int) -> str:
     return f"{n:,}" if n else '<span class="zero">·</span>'
 
 
-def chart(days: list[tuple[date, int, int]]) -> str:
+def chart(days: list[tuple[date, int, int]], label: str) -> str:
     """Bars per day: page views light, visitors dark in front of them."""
     width, height = 960, 240
-    top, bottom, left, right = 24, 28, 36, 8
-    plot_h = height - top - bottom
-    slot = (width - left - right) / len(days)
-    bar = max(slot - 2, 1)
     peak = max([views for _, _, views in days] + [1])
     step = nice_step(peak)
     ymax = step * -(-peak // step)
+    # room for the widest tick label, at about 7px a character
+    top, bottom, left, right = 24, 28, 12 + 7 * len(f"{ymax:,}"), 8
+    plot_h = height - top - bottom
+    slot = (width - left - right) / len(days)
+    bar = max(slot - 2, 1)
 
     def y(v: float) -> float:
         return top + plot_h - v / ymax * plot_h
 
-    out = [
-        (
-            f'<svg viewBox="0 0 {width} {height}" role="img" '
-            'aria-label="Visitors and page views per day">'
-        )
-    ]
+    out = [(f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="{e(label)}">')]
     for tick in range(0, ymax + 1, step):
         cls = "zero-line" if tick == 0 else "grid"
         out.append(
@@ -164,10 +247,11 @@ def chart(days: list[tuple[date, int, int]]) -> str:
                 f'<rect class="visitors" x="{x:.1f}" y="{y(visitors):.1f}" '
                 f'width="{bar:.1f}" height="{y(0) - y(visitors):.1f}"/>'
             )
-        if visitors and slot >= 16:
+        text = visitors and fit(visitors, slot)
+        if text:
             out.append(
                 f'<text class="count" x="{x + bar / 2:.1f}" '
-                f'y="{y(views) - 4:.1f}" text-anchor="middle">{visitors}</text>'
+                f'y="{y(views) - 4:.1f}" text-anchor="middle">{text}</text>'
             )
         out.append("</g>")
         if day.weekday() == 0 or len(days) <= 14:
@@ -176,6 +260,21 @@ def chart(days: list[tuple[date, int, int]]) -> str:
             )
     out.append("</svg>")
     return "".join(out)
+
+
+def fit(n: int, width: float) -> str | None:
+    """The longest of 18,907, 18.9k and 19k that fits width, or None.
+
+    A .count character is about 6px wide (10px tabular figures), and
+    neighbouring labels need a little air between them.
+    """
+    forms = [f"{n:,}"]
+    if n >= 1000:
+        forms += [f"{n / 1000:.1f}k".replace(".0k", "k"), f"{round(n / 1000)}k"]
+    for form in forms:
+        if len(form) * 6 + 2 <= width:
+            return form
+    return None
 
 
 def nice_step(peak: int) -> int:
@@ -188,15 +287,18 @@ def nice_step(peak: int) -> int:
     return 10 * magnitude
 
 
-def daily(db: sqlite3.Connection, today: date) -> list[tuple[date, int, int]]:
+def daily(
+    db: sqlite3.Connection, today: date, where: str
+) -> list[tuple[date, int, int]]:
     counts = {
         day: (visitors, views)
         for day, visitors, views in db.execute(
             "SELECT day, COUNT(DISTINCT ip || ' ' || ua), COUNT(*) "
-            "FROM requests GROUP BY day"
+            f"FROM requests WHERE {where} GROUP BY day"
         )
     }
-    first_day = date.fromisoformat(min(counts)) if counts else today
+    first = db.execute("SELECT MIN(day) FROM requests").fetchone()[0]
+    first_day = date.fromisoformat(first) if first else today
     n = min(CHART_DAYS, max(14, (today - first_day).days + 1))
     days = [today - timedelta(days=i) for i in range(n - 1, -1, -1)]
     return [(d, *counts.get(d.isoformat(), (0, 0))) for d in days]
@@ -211,7 +313,9 @@ def paths_table(db: sqlite3.Connection, now: float) -> str:
           COUNT(DISTINCT CASE WHEN ts >= :d30 THEN ip || ' ' || ua END),
           COUNT(DISTINCT ip || ' ' || ua),
           SUM(ts >= :d7)
-        FROM requests GROUP BY path
+        FROM requests WHERE """
+        + HUMAN
+        + """ GROUP BY path
         ORDER BY 3 DESC, 5 DESC, path
         """,
         {"d1": now - 86400, "d7": now - 7 * 86400, "d30": now - 30 * 86400},
@@ -236,7 +340,8 @@ def referrers_table(db: sqlite3.Connection, now: float) -> str:
     month, week = defaultdict(set), defaultdict(set)
     urls = defaultdict(lambda: defaultdict(set))
     for ts, ip, ua, path, referrer in db.execute(
-        "SELECT ts, ip, ua, path, referrer FROM requests WHERE ts >= ?", (d30,)
+        f"SELECT ts, ip, ua, path, referrer FROM requests WHERE ts >= ? AND {HUMAN}",
+        (d30,),
     ):
         visitor = (ip, ua)
         domain = referrer_domain(referrer)
@@ -280,6 +385,32 @@ def referrers_table(db: sqlite3.Connection, now: float) -> str:
     )
 
 
+def bots_table(db: sqlite3.Connection, now: float) -> str:
+    rows = db.execute(
+        f"""
+        SELECT bot(ua, referrer, fetch_site, platform) AS name,
+          SUM(ts >= :d1), SUM(ts >= :d7), SUM(ts >= :d30), COUNT(*),
+          COUNT(DISTINCT CASE WHEN ts >= :d30 THEN ip || ' ' || ua END)
+        FROM requests WHERE {BOT}
+        GROUP BY name ORDER BY 3 DESC, 5 DESC, name
+        """,
+        {"d1": now - 86400, "d7": now - 7 * 86400, "d30": now - 30 * 86400},
+    ).fetchall()
+    body = "".join(
+        f'<tr><td class="text">{e(name)}</td>'
+        f"<td>{num(d1)}</td><td>{num(d7)}</td><td>{num(d30)}</td>"
+        f'<td>{num(total)}</td><td class="aside">{num(visitors30)}</td></tr>'
+        for name, d1, d7, d30, total, visitors30 in rows
+    )
+    if not body:
+        body = '<tr><td colspan="6" class="aside">None yet</td></tr>'
+    return (
+        "<table><thead><tr><th>Bot</th><th>24h</th><th>7d</th><th>30d</th>"
+        '<th>All</th><th class="aside">Visitors 30d</th></tr></thead>'
+        f"<tbody>{body}</tbody></table>"
+    )
+
+
 def url_list(urls: dict) -> str:
     """The full referrer URLs, if any says more than the bare domain."""
     if all(urlsplit(url).path in ("", "/") for url in urls):
@@ -301,7 +432,8 @@ def link(url: str) -> str:
 def report(db: sqlite3.Connection) -> str:
     now = time.time()
     today = datetime.fromtimestamp(now).date()
-    days = daily(db, today)
+    days = daily(db, today, HUMAN)
+    bot_days = daily(db, today, BOT)
     since = db.execute("SELECT MIN(ts) FROM requests").fetchone()[0]
     since_text = (
         f"{datetime.fromtimestamp(since):%b %-d, %Y}" if since else "nothing yet"
@@ -321,17 +453,23 @@ def report(db: sqlite3.Connection) -> str:
 <h1>Step Back Club traffic</h1>
 <p class="aside">billmill.org/nba · history since {e(since_text)} ·
 generated {datetime.fromtimestamp(now):%a %b %-d, %-I:%M %p} Eastern ·
-a visitor is a distinct IP and user agent</p>
+a visitor is a distinct IP and user agent · known bots are left out of
+everything but their own section at the bottom</p>
 </header>
 <h2>Per day</h2>
 <p class="legend"><span class="swatch visitors"></span> visitors
 <span class="swatch views"></span> page views
 <span class="aside">(numbers are visitors)</span></p>
-{chart(days)}
+{chart(days, "Visitors and page views per day")}
 <h2>Paths <span class="aside">visitors</span></h2>
 {paths_table(db, now)}
 <h2>Referrers <span class="aside">visitors, last 30 days</span></h2>
 {referrers_table(db, now)}
+<h2>Known bot traffic <span class="aside">page views</span></h2>
+<p class="aside">Crawlers that name themselves, clients that aren't
+browsers, and fingerprints of scrapers that pretend to be one</p>
+{chart(bot_days, "Known bots' visitors and page views per day")}
+{bots_table(db, now)}
 </body>
 </html>
 """
@@ -395,6 +533,8 @@ def main() -> int:
     os.makedirs(os.path.dirname(os.path.abspath(args.db)), exist_ok=True)
     db = sqlite3.connect(args.db)
     db.executescript(SCHEMA)
+    migrate(db)
+    db.create_function("bot", 4, bot, deterministic=True)
     added = ingest(db, sorted(glob.glob(args.logs)))
 
     tmp = args.out + ".tmp"
