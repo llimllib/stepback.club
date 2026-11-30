@@ -17,6 +17,8 @@ export interface LabelPoint {
   priority: number
   // label it whatever its cell size
   always?: boolean
+  // the text's color, when it's not ink: a label naming a colored line
+  color?: string
   // the mark it labels, written to data-mark so a click can toggle it
   key?: string
 }
@@ -168,7 +170,7 @@ export function placeLabels(
         .attr("y", b.y1 - size * 0.18)
         .attr("text-anchor", "middle")
         .attr("font-size", size)
-        .attr("fill", color.ink)
+        .attr("fill", p.color ?? color.ink)
         .text(p.text)
         .node()!,
       3.5,

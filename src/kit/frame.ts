@@ -397,6 +397,7 @@ function drawSymbol(g: G, item: LegendItem, cy: number) {
       .attr("fill", "none")
       .attr("stroke", item.color)
       .attr("stroke-width", 1.25)
+      .attr("stroke-dasharray", item.dash ?? null)
     if (item.symbol === "dotline")
       for (const [px, py] of pts)
         g.append("circle")

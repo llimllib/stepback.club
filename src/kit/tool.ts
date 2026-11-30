@@ -101,6 +101,8 @@ export interface LegendItem {
   color: string
   // a dot or diamond's outline only
   hollow?: boolean
+  // a line's dash pattern, as an SVG stroke-dasharray
+  dash?: string
   // start a new row of the legend with this item
   break?: boolean
   // drawn inside a bar, so the legend doesn't rely on color alone

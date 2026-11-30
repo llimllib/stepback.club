@@ -3,7 +3,7 @@
 // that ranks players for "Top %", and its reference lines and quadrant names.
 // A chart that needs a new kind of mark is a new tool. See issue #29 and the
 // "Player scatter" milestone
-import { format, max, min, quantile, sum } from "d3"
+import { format, line, max, min, quantile, sum } from "d3"
 import { lookups, metadata, read, type Row } from "../kit/data"
 import { placeLabels } from "../kit/labels"
 import { scatterPlot } from "../kit/scatter"
@@ -18,6 +18,9 @@ const defaults = {
   to: 0,
   kind: "regular_season",
   team: "",
+  // highlighted players, by id: each one's seasons in the span, joined
+  // oldest to newest
+  players: "",
   top: 25,
 }
 type P = typeof defaults
@@ -446,6 +449,8 @@ interface D {
   // the league's x and y, from every player's totals
   league: { x: number; y: number }
   teams: Map<string, string>
+  // every player in the span, by id, under their latest name
+  names: Map<string, string>
   lastDate?: Date
   // the data's sources, for the footer
   credit: string
@@ -476,6 +481,21 @@ const pairOf = (id: string) => pairs[pairId(id)]
 
 // the highlighted teams, from a comma-separated param
 const picked = (p: P) => p.team.split(",").filter(Boolean)
+// the highlighted players, by id
+const pickedPlayers = (p: P) => p.players.split(",").filter(Boolean)
+const MAX_PLAYERS = 3
+// each highlighted player's line, in the order they were picked: ink, then
+// Paul Tol's colorblind-safe muted green and wine, dark enough for a thin
+// line on the page and clear of the voice's orange. Each has its own dash
+// too, so the lines part in grayscale
+const trails = [
+  { color: color.ink, dash: undefined },
+  { color: "#117733", dash: "6 3" },
+  { color: "#882255", dash: "1 3" },
+]
+// a list of names in a sentence: "A", "A and B", "A, B and C"
+const andList = (xs: string[]) =>
+  xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`
 
 // The shooting chart's two headline facts, for the front page's caption:
 // who uses the most of their team's offense, and who's most efficient among
@@ -491,11 +511,16 @@ export function leaders(d: D, p: P) {
   return { usage, efficient, games: max(d.players, pl => pl.gp) ?? 0 }
 }
 
-// the players with the most volume: the top `top` percent of those with any
+// the players with the most volume: the top `top` percent of those with any,
+// and every season of a highlighted player's, so a season he played little
+// still sits on his line
 function shown(d: D, p: P) {
+  const ids = new Set(pickedPlayers(p))
   const some = d.players.filter(pl => pl.volume > 0)
   const cut = quantile(some, 1 - p.top / 100, pl => pl.volume) ?? 0
-  return some.filter(pl => pl.volume >= cut)
+  return d.players.filter(
+    pl => ids.has(pl.player_id) || (pl.volume > 0 && pl.volume >= cut),
+  )
 }
 
 export const scatter: Tool<P, D> = {
@@ -663,6 +688,9 @@ export const scatter: Tool<P, D> = {
     )
     const all = []
     for (let s = first; s <= last; s++) all.push(s)
+    // oldest first, so a later season's name wins
+    const players = seasons.flatMap(s => s.players)
+    const playerNames = new Map(players.map(pl => [pl.player_id, pl.name]))
     return {
       pair: id,
       from: lo,
@@ -671,13 +699,14 @@ export const scatter: Tool<P, D> = {
       latest: last,
       kind,
       kinds,
-      players: seasons.flatMap(s => s.players),
+      players,
       // the league's, over every season in the span
       league: {
         x: sx.league(seasons.flatMap(s => s.xs)),
         y: sy.league(seasons.flatMap(s => s.ys)),
       },
       teams: names,
+      names: playerNames,
       lastDate,
       credit: srcs.map(s => sources[s].credit).join(", "),
     }
@@ -692,6 +721,11 @@ export const scatter: Tool<P, D> = {
       kind: d.kind,
       team: picked(p)
         .filter(t => d.teams.has(t))
+        .join(","),
+      // a player with no season in the span drops out
+      players: pickedPlayers(p)
+        .filter(id => d.names.has(id))
+        .slice(0, MAX_PLAYERS)
         .join(","),
     }
   },
@@ -740,6 +774,15 @@ export const scatter: Tool<P, D> = {
         })),
       },
       {
+        key: "players",
+        label: "Players",
+        kind: "players" as const,
+        max: MAX_PLAYERS,
+        options: [...d.names]
+          .map(([id, name]) => ({ value: id, label: name }))
+          .sort((a, b) => a.label.localeCompare(b.label)),
+      },
+      {
         key: "top",
         label: "Top %",
         kind: "range",
@@ -757,6 +800,15 @@ export const scatter: Tool<P, D> = {
     const sel = picked(p)
     // one team's chart is about that team, and takes its name and colors
     const team = sel.length === 1 ? d.teams.get(sel[0]) : undefined
+    const ids = pickedPlayers(p)
+    const who = ids.map(id => d.names.get(id) ?? id)
+    // one player's chart, with no team, is about him, and takes his name
+    // and his latest team's colors
+    const solo =
+      !sel.length && ids.length === 1
+        ? d.players.findLast(pl => pl.player_id === ids[0])
+        : undefined
+    const highlit = sel.length > 0 || ids.length > 0
     // a team's dots include the players it traded, and those it traded for
     const traded = (t: string) =>
       ps.some(pl => pl.teams.length > 1 && pl.teams.includes(t))
@@ -789,15 +841,47 @@ export const scatter: Tool<P, D> = {
       ? `in the ${fmtSeason(d.to)} ${kind}`
       : `over the ${fmtSeason(d.from)} to ${fmtSeason(d.to)} ${kind.replace("season", "seasons")}`
     return {
-      title: team ?? pair.name,
-      context: `${pair.deck} ${when}${through}. The top ${p.top}% of ${one ? "players" : "player-seasons"} by ${pair.volumeName}`,
+      title: team ?? solo?.name ?? pair.name,
+      context:
+        `${pair.deck} ${when}${through}. The top ${p.top}% of ${one ? "players" : "player-seasons"} by ${pair.volumeName}` +
+        (who.length
+          ? one
+            ? `, and ${andList(who)}`
+            : `, and every season of ${andList(who)}${who.length > 1 ? ", each joined oldest to newest" : ""}`
+          : ""),
       legend: [
-        ...(sel.length
-          ? sel.map(t => ({
-              symbol: "dot" as const,
-              color: teamColors(t)[0],
-              text: traded(t) ? `played for ${t}` : `${t} player`,
-            }))
+        ...sel.map(t => ({
+          symbol: "dot" as const,
+          color: teamColors(t)[0],
+          text: traded(t) ? `played for ${t}` : `${t} player`,
+        })),
+        // a player's seasons are joined, oldest to newest
+        ...(!ids.length
+          ? []
+          : one
+            ? [
+                {
+                  symbol: "dot" as const,
+                  color: color.ink,
+                  text: `${andList(who)}, in team colors`,
+                },
+              ]
+            : ids.length === 1
+              ? [
+                  {
+                    symbol: "dotline" as const,
+                    color: trails[0].color,
+                    text: "his seasons, oldest to newest",
+                  },
+                ]
+              : who.map((name, i) => ({
+                  symbol: "dotline" as const,
+                  color: trails[i].color,
+                  dash: trails[i].dash,
+                  text: name,
+                }))),
+        ...(highlit
+          ? []
           : [
               {
                 symbol: "dot" as const,
@@ -805,7 +889,7 @@ export const scatter: Tool<P, D> = {
                 text: "one player, in team colors",
               },
             ]),
-        ...(sel.length
+        ...(highlit
           ? [
               {
                 symbol: "dot" as const,
@@ -820,7 +904,7 @@ export const scatter: Tool<P, D> = {
         ? `${games} games · ${ps.length} players`
         : `${d.to - d.from + 1} seasons · ${ps.length} player-seasons`,
       source: `Data: ${d.credit}`,
-      team: team ? sel[0] : undefined,
+      team: team ? sel[0] : solo?.team || undefined,
     }
   },
 
@@ -851,8 +935,11 @@ export const scatter: Tool<P, D> = {
     // dots in team colors, or a team's players over a faded league. The color
     // is identity, not value: names and position carry the reading
     const sel = picked(p)
+    const ids = new Set(pickedPlayers(p))
+    const highlit = sel.length > 0 || ids.size > 0
+    const isPicked = (pl: Player) => ids.has(pl.player_id)
     const mine = (pl: Player) =>
-      !sel.length || pl.teams.some(t => sel.includes(t))
+      !highlit || isPicked(pl) || pl.teams.some(t => sel.includes(t))
     // a highlighted player wears the colors of the last highlighted team
     // they played for, so a dot matches its team's in the legend
     const hue = (pl: Player) =>
@@ -870,33 +957,72 @@ export const scatter: Tool<P, D> = {
         : sel.length > 1 && mine(pl)
           ? ` (${pl.team})`
           : "")
+    // a highlighted player's line is named once, at its newest season, and
+    // its other seasons by year alone
+    const newest = new Map<string, number>()
+    for (const pl of ps)
+      if (isPicked(pl))
+        newest.set(
+          pl.player_id,
+          Math.max(newest.get(pl.player_id) ?? 0, pl.season),
+        )
+    const tag = (pl: Player) =>
+      isPicked(pl) && pl.season !== newest.get(pl.player_id)
+        ? `’${String(pl.season).slice(2)}`
+        : named(pl)
     // behind a team, the rest of the league is smaller, so the team's dots
     // and names stand out by size as well as color
-    const rOf = (pl: Player) => (mine(pl) || !sel.length ? r : 3.5)
-    const order = [...ps].sort((a, b) => Number(mine(a)) - Number(mine(b)))
-    for (const pl of order) {
+    const rOf = (pl: Player) => (mine(pl) ? r : 3.5)
+    // the faded league, then each highlighted player's seasons joined oldest
+    // to newest, then the highlighted dots over the lines
+    const dot = (pl: Player) =>
       plot
         .append("circle")
         .attr("cx", x(pl.x))
         .attr("cy", y(pl.y))
         .attr("r", rOf(pl))
         .attr("fill", mine(pl) ? hue(pl)[0] : color.faint)
-        .attr("fill-opacity", mine(pl) ? 1 : sel.length ? 0.35 : 0.45)
+        .attr("fill-opacity", mine(pl) ? 1 : highlit ? 0.35 : 0.45)
         .attr("stroke", mine(pl) ? hue(pl)[1] : color.bg)
         .attr("stroke-width", mine(pl) ? 1.5 : 0.75)
         .append("title")
         .text(
           `${pl.name}, ${fmtSeason(pl.season)} (${pl.teams.join("→")})\n${sx.tip(pl.x)} ${sx.short} · ${sy.tip(pl.y)} ${sy.short} · ${pl.gp} games`,
         )
+    for (const pl of ps) if (!mine(pl)) dot(pl)
+    const order = [...ids]
+    const trailOf = (pl: Player) => trails[order.indexOf(pl.player_id)]
+    const trail = line<Player>()
+      .x(pl => x(pl.x))
+      .y(pl => y(pl.y))
+    for (const [i, id] of order.entries()) {
+      const seasons = ps
+        .filter(pl => pl.player_id === id)
+        .sort((a, b) => a.season - b.season)
+      if (seasons.length < 2) continue
+      plot
+        .append("path")
+        .attr("d", trail(seasons))
+        .attr("fill", "none")
+        .attr("stroke", trails[i].color)
+        .attr("stroke-width", 2)
+        .attr("stroke-dasharray", trails[i].dash ?? null)
+        .attr("stroke-linecap", "round")
+        .attr("stroke-linejoin", "round")
     }
+    // a highlighted player's dots over his team's
+    for (const pl of ps
+      .filter(mine)
+      .sort((a, b) => Number(isPicked(a)) - Number(isPicked(b))))
+      dot(pl)
 
     // names: the players with the most volume first, and all of a
     // highlighted team's. A click on a dot toggles its name
     // a team's few names can be bigger
-    const labelSize = sel.length ? 14 : 12.5
+    const labelSize = highlit ? 14 : 12.5
     // a team's few players are all named, overlapping if they must; a team
     // over many seasons is named where there's room
-    const few = sel.length > 0 && ps.filter(mine).length <= 20
+    const few = highlit && ps.filter(mine).length <= 20
     const labeled = placeLabels(
       plot.append("g").attr("font-weight", type.label.weight).node()!,
       ps
@@ -904,12 +1030,15 @@ export const scatter: Tool<P, D> = {
           x: x(pl.x),
           y: y(pl.y),
           r,
-          text: named(pl),
-          priority: (mine(pl) ? 1e9 : 0) + pl.volume,
-          always: few && mine(pl),
+          text: tag(pl),
+          priority: (isPicked(pl) ? 2e9 : mine(pl) ? 1e9 : 0) + pl.volume,
+          // a highlighted player's every season is named
+          always: (few && mine(pl)) || isPicked(pl),
+          // in his line's color, so a year says whose it is
+          color: isPicked(pl) ? trailOf(pl).color : undefined,
           key: pl.key,
         }))
-        .filter((_, i) => !sel.length || mine(ps[i])),
+        .filter((_, i) => mine(ps[i])),
       { width: plotW, height: plotH },
       {
         size: labelSize,
