@@ -34,6 +34,7 @@ const preload = fontFiles.filter(
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title} · Step Back Club</title>
     {description && <meta name="description" content={description} />}
+    <link rel="alternate" type="application/rss+xml" title="Step Back Club notes" href={`${base}notes.xml`} />
     {preload.map(f => <link rel="preload" href={base + f.url} as="font" type="font/woff2" crossorigin />)}
     <style set:html={fonts}></style>
   </head>

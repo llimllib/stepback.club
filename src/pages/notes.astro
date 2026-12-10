@@ -17,7 +17,9 @@ const fmt = (d: Date) =>
 
 <Base title="Notes">
   <h1>Notes</h1>
-  <p class="lede">Charts with a sentence or two about why.</p>
+  <p class="lede">
+    Charts with a sentence or two about why. <a href={`${base}notes.xml`}>RSS</a>
+  </p>
   <ul class="index">
     {notes.map(n => (
       <li>
