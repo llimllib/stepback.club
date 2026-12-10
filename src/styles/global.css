@@ -1757,49 +1757,95 @@ time {
   border-top: 1px solid #dcd7ca;
 }
 
-/* A note's table of games, written as HTML by its freeze script: a logo
-   and the game under each name, offense and defense in blue and red, and a
-   pair of bars from one zero, offense over defense, at one scale across a
-   note's tables. The bars' side of zero and the numbers' signs read without
-   the color */
-.note-body table.split td {
+/* An in-cell bar from a zero rule: a .track holding a .fill, positioned
+   by inline styles (left and width in percent of the track, --zero for the
+   rule), so every row on a page shares one scale. A .pair track holds two
+   thin fills, the first over the second. The players page's total and a
+   note's ranked table use it; each sets the track's size. The fill's side
+   of zero reads without its color. The cell is aria-hidden: its numbers
+   are in the row already */
+.track {
+  position: relative;
+  display: block;
+}
+
+.track::before {
+  content: "";
+  position: absolute;
+  left: var(--zero, 50%);
+  top: -0.2rem;
+  bottom: -0.2rem;
+  border-left: 1.5px solid var(--ink);
+}
+
+.fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.track.pair .fill {
+  height: 0.4rem;
+}
+
+.track.pair .fill:first-child {
+  bottom: auto;
+}
+
+.track.pair .fill:last-child {
+  top: auto;
+}
+
+.fill.pos {
+  background: var(--pos);
+}
+
+.fill.neg {
+  background: var(--neg);
+}
+
+/* A note's ranked table of games, written as HTML by its freeze script
+   ("Tables" in docs/plans/2026-10-25-newspaper-design.md): a logo and the
+   game under each name, signed values in blue and red, and bars from one
+   zero at one scale across the note's tables */
+.note-body table.ranked td {
   text-align: right;
   vertical-align: middle;
 }
 
-.note-body table.split th {
+.note-body table.ranked th {
   text-align: right;
 }
 
-.note-body table.split th:nth-child(2) {
+.note-body table.ranked th:nth-child(2) {
   text-align: left;
 }
 
-.split .rank {
+.ranked .rank {
   font-family: var(--agate);
   font-size: 0.72rem;
   color: var(--muted);
 }
 
 /* not a flex box: a cell that isn't a table cell loses the row's rules */
-.note-body table.split td.who {
+.note-body table.ranked td.who {
   text-align: left;
   white-space: nowrap;
 }
 
-.split .who img {
+.ranked .who img {
   width: 20px;
   height: 20px;
   margin-right: 0.5rem;
   vertical-align: middle;
 }
 
-.split .who > span {
+.ranked .who > span {
   display: inline-block;
   vertical-align: middle;
 }
 
-.split .who small {
+.ranked .who small {
   display: block;
   font-size: 0.78rem;
   font-weight: 400;
@@ -1807,76 +1853,47 @@ time {
   color: var(--muted);
 }
 
-.split .pos {
+/* a value's color; .fill sets its own background */
+.ranked td.pos {
   color: var(--pos);
 }
 
-.split .neg {
+.ranked td.neg {
   color: var(--neg);
 }
 
-.split .spread {
+/* the column the table is ordered by */
+.ranked .sorted {
   font-weight: 700;
 }
 
-.split .since {
+/* context: where a row stands in a longer list */
+.ranked .context {
   color: var(--muted);
 }
 
-.split tr.star .who > span {
+.ranked tr.star .who > span {
   font-weight: 700;
 }
 
 /* the star's row comes from further down the list: a rule sets it off */
-.note-body table.split tr.star td {
+.note-body table.ranked tr.star td {
   border-top: var(--rule);
 }
 
-/* the bars' header names them in their order, offense over defense */
-.note-body table.split .bars {
+/* the bars' header names a pair in its order, the first over the second */
+.note-body table.ranked .bars {
   text-align: left;
 }
 
-.split th.bars span {
+.ranked th.bars span {
   display: block;
   line-height: 1.1;
 }
 
-.split .track {
-  position: relative;
-  display: block;
+.ranked .track {
   width: 7rem;
   height: 0.95rem;
-}
-
-.split .track::before {
-  content: "";
-  position: absolute;
-  left: var(--zero, 50%);
-  top: -0.15rem;
-  bottom: -0.15rem;
-  border-left: 1.5px solid var(--ink);
-}
-
-.split .bar {
-  position: absolute;
-  height: 0.4rem;
-}
-
-.split .bar.o {
-  top: 0;
-}
-
-.split .bar.d {
-  bottom: 0;
-}
-
-.split .bar.pos {
-  background: var(--pos);
-}
-
-.split .bar.neg {
-  background: var(--neg);
 }
 
 /* a wide table scrolls on a phone, rather than squeezing */
@@ -2539,34 +2556,10 @@ svg.frame a:hover text {
   text-align: center;
 }
 
+/* the bar's track and fill are the shared ones, .track and .fill */
 .players .track {
-  position: relative;
-  display: block;
   width: 5rem;
   height: 0.6rem;
-}
-
-.players .track::before {
-  content: "";
-  position: absolute;
-  left: var(--zero, 50%);
-  top: -0.2rem;
-  bottom: -0.2rem;
-  border-left: 1.5px solid var(--ink);
-}
-
-.players .fill {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-}
-
-.players .fill.pos {
-  background: var(--pos);
-}
-
-.players .fill.neg {
-  background: var(--neg);
 }
 
 /* the rule above the players who don't qualify for a rate's order */

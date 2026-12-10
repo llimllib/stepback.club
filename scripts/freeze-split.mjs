@@ -15,7 +15,7 @@
 import fs from "node:fs"
 import { asyncBufferFromUrl, cachedAsyncBuffer, parquetRead } from "hyparquet"
 import { compressors } from "hyparquet-compressors"
-import { logoUrl, teams } from "../src/kit/teams.ts"
+import { logoUrl, nickname, teamName } from "../src/kit/teams.ts"
 
 const OUT = "src/notes/2026-12-09-split.json"
 const STAR = { game: "0022601229", player: "202331" }
@@ -167,7 +167,7 @@ const data = JSON.parse(fs.readFileSync(OUT, "utf8"))
 // The note's tables, as HTML: Markdown can't draw the bars. Each row's
 // offense and defense are two thin bars from one zero, at one scale across
 // both tables, so a +6 defense is twice a +3 and the spread is the distance
-// between the bars' ends. The styles are .note-body table.split in
+// between the bars' ends. The styles are table.ranked and .track in
 // global.css
 const rowsOf = t => {
   const rows = t.top.slice(0, TOP)
@@ -189,23 +189,17 @@ const fmtDate = d =>
     day: "numeric",
     timeZone: "UTC",
   })
-// a team's name, as the team spells it (teams.ts has Trailblazers), and its
-// nickname: Thunder, Trail Blazers
-const fullName = abbrev =>
-  (teams.get(abbrev)?.name ?? abbrev).replace("Trailblazers", "Trail Blazers")
-const nick = abbrev =>
-  abbrev === "POR" ? "Trail Blazers" : fullName(abbrev).split(" ").at(-1)
-const bar = (kind, v) => {
+const fill = v => {
   const [a, b] = [pct(Math.min(0, v)), pct(Math.max(0, v))]
-  return `<span class="bar ${kind} ${tone(v)}" style="left:${a}%;width:${+(b - a).toFixed(2)}%"></span>`
+  return `<span class="fill ${tone(v)}" style="left:${a}%;width:${+(b - a).toFixed(2)}%"></span>`
 }
 
 function html(t) {
   const head =
-    '<thead><tr><th></th><th>Player</th><th>Pts</th><th>Off</th><th>Def</th><th class="bars"><span>Off</span><span>Def</span></th><th>Spread</th><th>Since ’19</th></tr></thead>'
+    '<thead><tr><th></th><th>Player</th><th>Pts</th><th>Off</th><th>Def</th><th class="bars" aria-hidden="true"><span>Off</span><span>Def</span></th><th>Spread</th><th>Since ’19</th></tr></thead>'
   const rows = rowsOf(t).map(g => {
-    const team = fullName(g.team)
-    const game = `${g.home ? "vs." : "at"} ${nick(g.opp)} · ${fmtDate(g.date)}`
+    const team = teamName(g.team)
+    const game = `${g.home ? "vs." : "at"} ${nickname(teamName(g.opp))} · ${fmtDate(g.date)}`
     return [
       `<tr${isStar(g) ? ' class="star"' : ""}>`,
       `<td class="rank">${g.rank}</td>`,
@@ -213,13 +207,13 @@ function html(t) {
       `<td>${g.pts}</td>`,
       `<td class="${tone(g.o)}">${sign(g.o)}</td>`,
       `<td class="${tone(g.d)}">${sign(g.d)}</td>`,
-      `<td class="bars"><span class="track" style="--zero:${pct(0)}%">${bar("o", g.o)}${bar("d", g.d)}</span></td>`,
-      `<td class="spread">${g.spread.toFixed(1)}</td>`,
-      `<td class="since">${g.allRank.toLocaleString("en-US")}</td>`,
+      `<td class="bars" aria-hidden="true"><span class="track pair" style="--zero:${pct(0)}%">${fill(g.o)}${fill(g.d)}</span></td>`,
+      `<td class="sorted">${g.spread.toFixed(1)}</td>`,
+      `<td class="context">${g.allRank.toLocaleString("en-US")}</td>`,
       "</tr>",
     ].join("")
   })
-  return `<table class="split">${head}<tbody>\n${rows.join("\n")}\n</tbody></table>`
+  return `<table class="ranked">${head}<tbody>\n${rows.join("\n")}\n</tbody></table>`
 }
 console.log("### Bad offense, good defense\n")
 console.log(html(data.defense))

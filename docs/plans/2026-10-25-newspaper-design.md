@@ -65,8 +65,10 @@ exported PNG depends on what's installed on the exporting machine.
 
 A newspaper's table, not an infographic's: rules between rows, an ink
 rule above and below, agate caps headers, tabular figures. Written
-2026-12-10 with the split note's tables (`table.split` in `global.css`);
-the players page's total bar came first.
+2026-12-10 with the split note's tables (`table.ranked` in `global.css`);
+the players page's total bar came first, and both draw their bars with
+the shared `.track` and `.fill`. A team's name and nickname for reading
+are `teamName` and `nickname` in `kit/teams.ts`.
 
 - **A row is a name, not codes.** In a table set beside prose (a note),
   a team is its logo, 20px, before the player's name, and a game is a
