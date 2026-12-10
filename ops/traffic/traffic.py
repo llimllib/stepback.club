@@ -216,10 +216,19 @@ def chart(days: list[tuple[date, int, int]], label: str) -> str:
     step = nice_step(peak)
     ymax = step * -(-peak // step)
     # room for the widest tick label, at about 7px a character
-    top, bottom, left, right = 24, 28, 12 + 7 * len(f"{ymax:,}"), 8
-    plot_h = height - top - bottom
+    bottom, left, right = 28, 12 + 7 * len(f"{ymax:,}"), 8
     slot = (width - left - right) / len(days)
     bar = max(slot - 2, 1)
+    # Counts sit level over their bars if every one fits its slot, and
+    # otherwise all run up from their bars, which takes only a line of
+    # 10px text across the slot
+    counts = [fit(visitors, slot) if visitors else None for _, visitors, _ in days]
+    up = any(v and not c for (_, v, _), c in zip(days, counts)) and slot >= 11
+    if up:
+        counts = [f"{v:,}" if v else None for _, v, _ in days]
+    tallest = max((len(c) * 6 for c in counts if c), default=0) if up else 0
+    top = max(24, tallest + 8)
+    plot_h = height - top - bottom
 
     def y(v: float) -> float:
         return top + plot_h - v / ymax * plot_h
@@ -247,12 +256,20 @@ def chart(days: list[tuple[date, int, int]], label: str) -> str:
                 f'<rect class="visitors" x="{x:.1f}" y="{y(visitors):.1f}" '
                 f'width="{bar:.1f}" height="{y(0) - y(visitors):.1f}"/>'
             )
-        text = visitors and fit(visitors, slot)
+        text = counts[i]
         if text:
-            out.append(
-                f'<text class="count" x="{x + bar / 2:.1f}" '
-                f'y="{y(views) - 4:.1f}" text-anchor="middle">{text}</text>'
-            )
+            cx, cy = x + bar / 2, y(views) - 4
+            if up:
+                out.append(
+                    f'<text class="count" x="{cx:.1f}" y="{cy:.1f}" '
+                    f'transform="rotate(-90 {cx:.1f} {cy:.1f})" '
+                    f'dominant-baseline="central">{text}</text>'
+                )
+            else:
+                out.append(
+                    f'<text class="count" x="{cx:.1f}" y="{cy:.1f}" '
+                    f'text-anchor="middle">{text}</text>'
+                )
         out.append("</g>")
         if day.weekday() == 0 or len(days) <= 14:
             out.append(
