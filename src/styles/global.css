@@ -2494,8 +2494,54 @@ svg.frame a:hover text {
   border-top: 1px solid #dcd7ca;
 }
 
-.players tbody tr:hover > * {
+.players tbody tr:not(.repeat):hover > * {
   background: #e8e4d8;
+}
+
+/* the column heads again, every 50 players, where the head can't stick:
+   set off by a rule above, like a new section of an agate table */
+.players tbody tr.repeat > th {
+  border-top: var(--rule);
+  padding-top: 0.6rem;
+}
+
+/* The head sticks to the top of the screen where the table fits the page
+   (it's 960-1040px). Narrower, the table scrolls sideways in .scroll,
+   which a sticky head can't escape, so the heads repeat instead. A
+   collapsed border doesn't move with a sticky cell, so the head's rules
+   are drawn as inset box-shadows: rules, not shadows */
+@media (min-width: 1000px) {
+  .players-table .scroll {
+    overflow-x: visible;
+  }
+
+  .players thead {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+
+  .players thead :is(th, td) {
+    background: var(--paper);
+  }
+
+  .players .cols th {
+    box-shadow: inset 0 -1px var(--ink);
+  }
+
+  .players .groups th {
+    box-shadow: inset 1px 0 var(--ink);
+  }
+
+  .players .cols th.opens {
+    box-shadow:
+      inset 1px 0 var(--ink),
+      inset 0 -1px var(--ink);
+  }
+
+  .players tbody tr.repeat {
+    display: none;
+  }
 }
 
 .players .rank {
@@ -2522,8 +2568,18 @@ svg.frame a:hover text {
   text-decoration: underline;
 }
 
-.players .cols .name,
-.players .cols .team {
+/* his team's logo, before his name */
+.players .name .logo {
+  margin-right: 0.4rem;
+}
+
+.players .name .logo img {
+  width: 16px;
+  height: 16px;
+  vertical-align: -0.15rem;
+}
+
+.players .cols .name {
   font-family: var(--agate);
   font-weight: 400;
   font-size: 0.68rem;
@@ -2537,32 +2593,52 @@ svg.frame a:hover text {
   color: var(--muted);
 }
 
-.players td.team {
-  text-align: left;
+/* the role is context for the ratings: muted, unless it's sorted by */
+.players td.g-role:not(.sorted) {
+  color: var(--muted);
 }
 
-.players td.sorted,
-.players td.total {
+.players td.sorted {
   font-weight: 700;
 }
 
-.players .pos {
-  color: var(--pos);
-}
-
-.players .neg {
-  color: var(--neg);
-}
-
-/* the total's bar, either side of a zero line */
-/* the bar sits against its number, and a gap sets it off from Week */
+/* the sorted column's bar, either side of a zero line. It sits against
+   its number, and a gap sets it off from the next column */
 .players .bar {
   padding-left: 0;
   padding-right: 1.4rem;
 }
 
-.players .cols .total-head {
+.players .cols .with-bar {
   text-align: center;
+}
+
+/* the pair's head names its bars in their order, offense over defense */
+/* centered over the bars: its padding is the bar cell's */
+.players .cols .pair-head {
+  text-align: center;
+  line-height: 1.1;
+  padding-left: 0;
+  padding-right: 1.4rem;
+}
+
+.players .cols .pair-head span {
+  display: block;
+}
+
+.players .track.pair {
+  height: 0.8rem;
+}
+
+.players .track.pair .fill {
+  height: 0.35rem;
+}
+
+/* a count's bar (minutes, points): gray, not a value's blue or red, and
+   lighter than ink, which a column of full bars made too heavy */
+.players .fill.count {
+  /* theme.ts's faint */
+  background: #9a968c;
 }
 
 /* the bar's track and fill are the shared ones, .track and .fill */

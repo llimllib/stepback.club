@@ -77,8 +77,11 @@ are `teamName` and `nickname` in `kit/teams.ts`.
   reference table (players, scores) can keep abbreviations, where width
   is the constraint.
 - **Dates as words**: "Oct 20", not "2026-10-20".
-- **Value numbers are signed and colored**: `+6.3` in blue, `−9.3` in
-  red, with a real minus sign. The sign reads without the color.
+- **Value numbers are signed**, with a real minus sign, so the sign reads
+  without color. In a short table they're blue and red too. In a dense,
+  sorted one (players) they're ink and the color goes in the bars: every
+  number colored makes the top of the list a sea of blue that says
+  nothing the order doesn't.
 - **The number the table is about gets a bar.** In-cell bars from one
   zero rule, at one scale across every table on the page, so lengths
   compare between rows and tables. The bar's side of zero gives its sign.

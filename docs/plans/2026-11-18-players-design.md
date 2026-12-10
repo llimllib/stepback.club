@@ -64,12 +64,29 @@ opened by a rule:
   opening day, with none). GP and Min show this season's playing time
 - **Role**: GP, Min, Pts, Usg%, TS%.
 
-Signed values print their sign and are colored `pos`/`neg`. The bars share
-one scale, from the day's lowest total to its highest, so a team's view
-shows its players against the league. Zero sits where that range puts
-it, about a third of the way in, not in the middle, so the best players'
-bars start close to their numbers. Total's head spans the number and
-the bar, and a gap after the bar sets the change apart. The name links to the player's page (`/player`, from 2026-11-18; it linked to RAPM over time for the season before). On a
+Signed values print their sign, in ink (2026-12-10): colored, the top of
+a list sorted best first was a sea of blue, and the bottom a sea of red,
+saying nothing the order didn't. The color is in the bars. The sorted
+column gets the bar
+(2026-12-10, after the newspaper design's "Tables": the number the table
+is about gets one), so sorted by Beyond box, the bars show whose impact
+the box score misses. The bars share one scale, from the day's lowest
+value in that column to its highest (a rate's, among the qualified),
+so a team's view shows its players against the league. Zero sits where
+that range puts it, about a third of the way in for the total, not in
+the middle, so the best players' bars start close to their numbers. A
+signed value's bar is blue or red; a count's (minutes, points) is gray.
+Sorted by Total, the bar is a pair, offense over defense, on one scale of
+the day's offense and defense ratings, under its own Off/Def head: +4.5
+from defense (Caruso) reads apart from +4.5 from offense.
+The sorted column's head spans the number and the bar, and a gap after
+the bar sets the next column apart. The Role group is muted, as context
+for the ratings, unless it's sorted by. A team is its logo before the
+name, linking to the team page, not a column of caps abbreviations; on a
+phone the logo stays with the sticky name. Scrolled down, the columns keep their names (2026-12-10): where the table
+fits the page (1000px and wider) its head sticks to the top of the
+screen; narrower, where the table scrolls sideways and a sticky head
+can't, the column heads repeat every 50 players, under a rule. The name links to the player's page (`/player`, from 2026-11-18; it linked to RAPM over time for the season before). On a
 phone the name column sticks while the numbers scroll, and drops position
 and age.
 

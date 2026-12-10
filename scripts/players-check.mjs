@@ -50,9 +50,11 @@ async function open(query, { width = 1100, block } = {}) {
 }
 
 const state = page => page.locator("#players").getAttribute("data-state")
-const rowCount = page => page.locator(".players tbody tr").count()
+// a player's row, not the column heads repeated every 50 rows
+const ROW = ".players tbody tr:not(.repeat)"
+const rowCount = page => page.locator(ROW).count()
 const firstName = page =>
-  page.locator(".players tbody tr").first().locator(".name a").innerText()
+  page.locator(ROW).first().locator(".name a.player").innerText()
 const query = page => new URL(page.url()).search
 // a column's values, top to bottom, as numbers: "rank" or a column's key
 const column = (page, key) =>
@@ -85,10 +87,10 @@ for (const width of [1100, 390]) {
   )
 
   // sorting by a head: the URL says so, and the column runs down
-  await page.locator(".players .cols button", { hasText: "Usg%" }).click()
+  await page.locator(".players thead .cols button", { hasText: "Usg%" }).click()
   check(query(page).includes("sort=usg"), "sorting puts it in the URL")
   // the qualified players first, highest first, then a rule, then the rest
-  const all = await page.$$eval(".players tbody tr", trs =>
+  const all = await page.$$eval(ROW, trs =>
     trs.map(tr =>
       tr.classList.contains("unqualified")
         ? "rule"
@@ -114,14 +116,16 @@ for (const width of [1100, 390]) {
   )
 
   // a second click reverses it: the qualified still first, lowest first
-  await page.locator(".players .cols button", { hasText: "Usg%" }).click()
+  await page.locator(".players thead .cols button", { hasText: "Usg%" }).click()
   check(query(page).includes("order=asc"), "a second click: order=asc")
   check(
-    (await page.locator(".players .cols th.sorted").innerText()).includes("▲"),
+    (await page.locator(".players thead .cols th.sorted").innerText()).includes(
+      "▲",
+    ),
     "a second click: the head says ▲",
   )
   const low = (await column(page, "usg")).filter(Number.isFinite)
-  const rule = await page.$$eval(".players tbody tr", trs =>
+  const rule = await page.$$eval(ROW, trs =>
     trs.findIndex(tr => tr.classList.contains("unqualified")),
   )
   const above = low.slice(0, rule)
@@ -130,13 +134,13 @@ for (const width of [1100, 390]) {
     "reversed: the qualified lowest first, above the rule",
   )
   // a third, back to highest first
-  await page.locator(".players .cols button", { hasText: "Usg%" }).click()
+  await page.locator(".players thead .cols button", { hasText: "Usg%" }).click()
   check(!query(page).includes("order="), "a third click: highest first again")
 
   // the team filter
   await page.selectOption("select[name=team]", "BOS")
-  const teams = await page.$$eval(".players tbody td.team", tds =>
-    tds.map(td => td.textContent),
+  const teams = await page.$$eval(".players tbody .name img", imgs =>
+    imgs.map(img => img.dataset.team),
   )
   check(
     teams.length >= 10 && teams.length <= 25 && teams.every(t => t === "BOS"),
@@ -158,7 +162,7 @@ for (const width of [1100, 390]) {
     ["karl anthony", "Karl-Anthony Towns"],
   ]) {
     await page.fill("input[name=q]", typed)
-    const names = await page.$$eval(".players tbody .name a", as =>
+    const names = await page.$$eval(".players tbody .name a.player", as =>
       as.map(a => a.textContent),
     )
     check(names.includes(name), `searching ${typed} finds ${name}`)
@@ -186,7 +190,7 @@ for (const width of [1100, 390]) {
     gp.every(v => !Number.isFinite(v)),
     "the season's first day: no games yet",
   )
-  const head = page.locator(".players .cols th", { hasText: "Change" })
+  const head = page.locator(".players thead .cols th", { hasText: "Change" })
   check((await head.count()) === 1, "opening night: the change has no day")
   await page.close()
 }
@@ -196,7 +200,7 @@ for (const width of [1100, 390]) {
   const page = await open("?season=2026&date=2026-03-15")
   const head = () =>
     page
-      .locator(".players .cols th button", { hasText: /^(Since|Change)/ })
+      .locator(".players thead .cols th button", { hasText: /^(Since|Change)/ })
       .innerText()
   check(
     /since mar (7|8)/i.test(await head()),
@@ -223,7 +227,7 @@ for (const width of [1100, 390]) {
   // a month back from early in a season: opening night
   const early = await open("?season=2026&date=2025-11-01&since=month")
   const h = await early
-    .locator(".players .cols th button", { hasText: /^Since/ })
+    .locator(".players thead .cols th button", { hasText: /^Since/ })
     .innerText()
   check(
     /since oct 2[0-2]/i.test(h),

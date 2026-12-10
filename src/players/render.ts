@@ -2,6 +2,7 @@
 // team, a name search) and the table, sortable by any number. Data:
 // load.ts. Design: docs/plans/2026-11-18-players-design.md
 import { hasAll, squash, terms } from "../kit/match"
+import { logoUrl, teamName } from "../kit/teams"
 import { el, signed } from "../team/render"
 import { QUALIFY, type Player, type Season, type Since } from "./load"
 
@@ -302,6 +303,27 @@ export function controls(on: (change: Partial<State>) => void): Controls {
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 
+// his team's logo, linking to its page: the team without a column of caps
+// abbreviations, and on a phone it stays with the name as the numbers
+// scroll. data-team is for scripts/players-check.mjs
+function teamLogo(team: string) {
+  if (!team) return ""
+  const name = teamName(team)
+  const img = el("img", {
+    src: logoUrl(team),
+    alt: name,
+    width: 16,
+    height: 16,
+    loading: "lazy",
+  })
+  img.dataset.team = team
+  return el(
+    "a",
+    { href: `${base}team?team=${team}`, className: "logo", title: name },
+    img,
+  )
+}
+
 function playerCell(p: Player, season: number) {
   const meta = [p.position, Number.isFinite(p.age) ? String(p.age) : ""]
     .filter(Boolean)
@@ -309,10 +331,12 @@ function playerCell(p: Player, season: number) {
   return el(
     "th",
     { scope: "row", className: "name" },
+    teamLogo(p.team),
     el(
       "a",
       {
         href: `${base}player?id=${p.player_id}&season=${season}`,
+        className: "player",
         title: `${p.name}'s page: his career, his yarapm by age, his games`,
       },
       p.name,
@@ -321,21 +345,52 @@ function playerCell(p: Player, season: number) {
   )
 }
 
-// the total's bar, from zero. The track runs from the day's lowest total
-// to its highest, so zero sits where they put it (about a third of the
-// way in) rather than in the middle, and the best players' bars start
-// close to their numbers
+// The sorted column's bar, from zero: the number the table is about gets
+// one. The track runs from the day's lowest value to its highest, among
+// every player rated that day whatever the filter, so a team's players
+// read against the league; zero sits where that range puts it. A box-score
+// rate's range is the qualified players', and the rest are clipped to it
 type Range = { lo: number; hi: number }
-const pct = (v: number, r: Range) => (100 * (v - r.lo)) / (r.hi - r.lo)
-function bar(v: number, r: Range) {
-  const fill = el("span", { className: `fill ${sign(v)}` })
-  const [a, b] = [pct(0, r), pct(v, r)]
-  fill.style.left = `${Math.min(a, b)}%`
-  fill.style.width = `${Math.abs(b - a)}%`
-  const track = el("span", { className: "track" }, fill)
-  track.style.setProperty("--zero", `${a}%`)
+const pct = (v: number, r: Range) =>
+  Math.min(100, Math.max(0, (100 * (v - r.lo)) / (r.hi - r.lo)))
+function rangeOf(all: Player[], c: Col): Range {
+  const vs = all
+    .filter(p => !c.rate || p.qualified)
+    // the total's bars are offense and defense
+    .flatMap(p => (c.key === "net" ? [p.off, p.def] : [c.value(p)]))
+    .filter(Number.isFinite)
+  const floor = c.signed ? 1 : 0
+  const lo = Math.min(-floor, ...vs)
+  const hi = Math.max(floor, ...vs)
+  return { lo, hi: hi > lo ? hi : lo + 1 }
+}
+// The bars carry the table's color: a signed value's is blue or red, a
+// count's gray. The numbers are ink, with their signs: colored too, the top
+// of a list sorted best first was a sea of blue that said nothing the
+// order and the bars didn't. Sorted by the total, the bar is a pair,
+// offense over defense, so +4.5 from defense reads apart from +4.5 from
+// offense
+function fill(v: number, r: Range, signedValue: boolean) {
+  const f = el("span", {
+    className: `fill ${signedValue ? sign(v) : "count"}`,
+  })
+  const [a, b] = [pct(0, r), pct(Number.isFinite(v) ? v : 0, r)]
+  f.style.left = `${Math.min(a, b)}%`
+  f.style.width = `${Math.abs(b - a)}%`
+  return f
+}
+function bar(fills: HTMLElement[], r: Range) {
+  const track = el(
+    "span",
+    { className: fills.length > 1 ? "track pair" : "track" },
+    ...fills,
+  )
+  track.style.setProperty("--zero", `${pct(0, r)}%`)
   return el("td", { className: "bar", ariaHidden: "true" }, track)
 }
+
+// how often the column heads repeat on a narrow screen
+const REPEAT = 50
 
 // `from` is the day the change column measures from, if there is one
 export function table(
@@ -345,8 +400,9 @@ export function table(
   onSort: (k: SortKey) => void,
 ) {
   const { shown, unqualified } = rows(all, s)
-  const nets = all.map(p => p.net).filter(Number.isFinite)
-  const range = { lo: Math.min(-1, ...nets), hi: Math.max(1, ...nets) }
+  const sorted = cols.find(c => c.key === s.sort)!
+  const range = rangeOf(all, sorted)
+  const paired = sorted.key === "net"
   const head = (c: Col) => {
     const on = c.key === s.sort
     const asc = on && s.order === "asc"
@@ -371,69 +427,102 @@ export function table(
         className: [
           opens(c) ? "opens" : "",
           on ? "sorted" : "",
-          c.key === "net" ? "total-head" : "",
+          on && !paired ? "with-bar" : "",
         ]
           .filter(Boolean)
           .join(" "),
         ...(on ? { ariaSort: asc ? "ascending" : "descending" } : {}),
-        // the total's head spans its number and its bar, so they read as
-        // one column
-        colSpan: c.key === "net" ? 2 : 1,
+        // the sorted column's head spans its number and its bar, so they
+        // read as one column; a pair's head is its own, naming its order
+        colSpan: on && !paired ? 2 : 1,
       },
       b,
     )
-    return th
+    return on && paired
+      ? [
+          th,
+          el(
+            "th",
+            { scope: "col", className: "pair-head", ariaHidden: "true" },
+            el("span", {}, "Off"),
+            el("span", {}, "Def"),
+          ),
+        ]
+      : [th]
   }
-  const body = shown.map(p =>
+  const playerRows = shown.map(p =>
     el(
       "tr",
       {},
       el("td", { className: "rank" }, String(p.rank)),
       playerCell(p, s.season),
-      el(
-        "td",
-        { className: "team" },
-        p.team
-          ? el(
-              "a",
-              { href: `${base}team?team=${p.team}`, className: "team-link" },
-              p.team,
-            )
-          : dash,
-      ),
       ...cols.flatMap(c => {
         const cls = [
           "num",
           `k-${c.key}`,
+          `g-${c.group}`,
           opens(c) ? "opens" : "",
-          c.signed ? sign(c.value(p)) : "",
           c.key === s.sort ? "sorted" : "",
-          c.key === "net" ? "total" : "",
         ]
         const td = el(
           "td",
           { className: cls.filter(Boolean).join(" ") },
           c.text(p),
         )
-        return c.key === "net" ? [td, bar(p.net, range)] : [td]
+        if (c !== sorted) return [td]
+        const fills = paired
+          ? [fill(p.off, range, true), fill(p.def, range, true)]
+          : [fill(c.value(p), range, Boolean(c.signed))]
+        return [td, bar(fills, range)]
       }),
     ),
   )
-  // the rule above the players who don't qualify, saying why they're there
-  if (unqualified >= 0)
-    body.splice(
-      unqualified,
-      0,
-      el(
-        "tr",
-        { className: "unqualified" },
+  const colsRow = el(
+    "tr",
+    { className: "cols" },
+    el(
+      "th",
+      {
+        scope: "col",
+        className: "rank",
+        title: "Rank by total among every player rated that day",
+      },
+      "#",
+    ),
+    el("th", { scope: "col", className: "name" }, "Player"),
+    ...cols.flatMap(head),
+  )
+  // the column heads again, every REPEAT players, for a screen too narrow
+  // for the head to stick (see global.css): labels, not sort buttons, and
+  // hidden from screen readers, which have the real head
+  const repeat = () => {
+    const tr = colsRow.cloneNode(true) as HTMLTableRowElement
+    tr.className = "cols repeat"
+    tr.ariaHidden = "true"
+    for (const b of tr.querySelectorAll("button"))
+      b.replaceWith(b.textContent ?? "")
+    for (const th of tr.querySelectorAll("th"))
+      for (const a of ["scope", "aria-sort", "title"]) th.removeAttribute(a)
+    return tr
+  }
+  const body: HTMLTableRowElement[] = []
+  for (const [i, tr] of playerRows.entries()) {
+    if (i > 0 && i % REPEAT === 0) body.push(repeat())
+    // the rule above the players who don't qualify, saying why they're there
+    if (i === unqualified)
+      body.push(
         el(
-          "td",
-          { colSpan: cols.length + 4 },
-          `Not qualified: under ${QUALIFY.mpg} minutes a game, or under a quarter of the season's games`,
+          "tr",
+          { className: "unqualified" },
+          el(
+            "td",
+            { colSpan: cols.length + 3 },
+            `Not qualified: under ${QUALIFY.mpg} minutes a game, or under a quarter of the season's games`,
+          ),
         ),
-      ),
-    )
+      )
+    body.push(tr)
+  }
   if (!shown.length)
     body.push(
       el(
@@ -441,7 +530,7 @@ export function table(
         {},
         el(
           "td",
-          { colSpan: cols.length + 4, className: "none" },
+          { colSpan: cols.length + 3, className: "none" },
           "No players match.",
         ),
       ),
@@ -459,36 +548,22 @@ export function table(
         el(
           "tr",
           { className: "groups" },
-          el("td", { colSpan: 3 }),
+          el("td", { colSpan: 2 }),
           ...groups.map(g =>
             el(
               "th",
               {
                 scope: "colgroup",
+                // and the bar, in the group of the sorted column
                 colSpan:
                   cols.filter(c => c.group === g.key).length +
-                  (g.key === "rating" ? 1 : 0),
+                  (g.key === sorted.group ? 1 : 0),
               },
               g.label,
             ),
           ),
         ),
-        el(
-          "tr",
-          { className: "cols" },
-          el(
-            "th",
-            {
-              scope: "col",
-              className: "rank",
-              title: "Rank by total among every player rated that day",
-            },
-            "#",
-          ),
-          el("th", { scope: "col", className: "name" }, "Player"),
-          el("th", { scope: "col", className: "team" }, "Team"),
-          ...cols.map(head),
-        ),
+        colsRow,
       ),
       el("tbody", {}, ...body),
     ),
