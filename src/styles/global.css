@@ -1757,6 +1757,128 @@ time {
   border-top: 1px solid #dcd7ca;
 }
 
+/* A note's table of games, written as HTML by its freeze script: a logo
+   and the game under each name, offense and defense in blue and red, and a
+   pair of bars from one zero, offense over defense, at one scale across a
+   note's tables. The bars' side of zero and the numbers' signs read without
+   the color */
+.note-body table.split td {
+  text-align: right;
+  vertical-align: middle;
+}
+
+.note-body table.split th {
+  text-align: right;
+}
+
+.note-body table.split th:nth-child(2) {
+  text-align: left;
+}
+
+.split .rank {
+  font-family: var(--agate);
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+/* not a flex box: a cell that isn't a table cell loses the row's rules */
+.note-body table.split td.who {
+  text-align: left;
+  white-space: nowrap;
+}
+
+.split .who img {
+  width: 20px;
+  height: 20px;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+.split .who > span {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.split .who small {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--muted);
+}
+
+.split .pos {
+  color: var(--pos);
+}
+
+.split .neg {
+  color: var(--neg);
+}
+
+.split .spread {
+  font-weight: 700;
+}
+
+.split .since {
+  color: var(--muted);
+}
+
+.split tr.star .who > span {
+  font-weight: 700;
+}
+
+/* the star's row comes from further down the list: a rule sets it off */
+.note-body table.split tr.star td {
+  border-top: var(--rule);
+}
+
+/* the bars' header names them in their order, offense over defense */
+.note-body table.split .bars {
+  text-align: left;
+}
+
+.split th.bars span {
+  display: block;
+  line-height: 1.1;
+}
+
+.split .track {
+  position: relative;
+  display: block;
+  width: 7rem;
+  height: 0.95rem;
+}
+
+.split .track::before {
+  content: "";
+  position: absolute;
+  left: var(--zero, 50%);
+  top: -0.15rem;
+  bottom: -0.15rem;
+  border-left: 1.5px solid var(--ink);
+}
+
+.split .bar {
+  position: absolute;
+  height: 0.4rem;
+}
+
+.split .bar.o {
+  top: 0;
+}
+
+.split .bar.d {
+  bottom: 0;
+}
+
+.split .bar.pos {
+  background: var(--pos);
+}
+
+.split .bar.neg {
+  background: var(--neg);
+}
+
 /* a wide table scrolls on a phone, rather than squeezing */
 @media (max-width: 719px) {
   .note-body table {

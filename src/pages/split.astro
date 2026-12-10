@@ -1,0 +1,19 @@
+---
+import Base from "../layouts/Base.astro"
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
+---
+
+<Base title="Split games" description="The chart from the note on split games, to annotate and export">
+  <h1>Split games</h1>
+  <p class="lede">
+    The chart from <a href={`${base}notes/2026-12-09-split`}>the note</a>,
+    to annotate and export.
+  </p>
+  <div id="tool"></div>
+</Base>
+
+<script>
+  import { mount } from "../kit/mount"
+  import { split } from "../sketches/split"
+  mount(document.getElementById("tool")!, split)
+</script>
