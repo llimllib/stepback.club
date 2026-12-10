@@ -1711,7 +1711,9 @@ time {
   height: auto;
 }
 
-.note-body {
+/* the text keeps to a reading column; a chart placed in it takes the
+   page's width */
+.note-body > :not(.note-chart, .export-row) {
   max-width: 36rem;
 }
 

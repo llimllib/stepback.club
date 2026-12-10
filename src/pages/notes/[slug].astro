@@ -10,6 +10,9 @@ export async function getStaticPaths() {
 const { note } = Astro.props
 const { Content } = await render(note)
 const { title, deck, date, chart } = note.data
+// a note places its chart with an empty <figure class="note-chart"></figure>
+// in its Markdown; without one, the chart goes above the body
+const placed = note.body?.includes('class="note-chart"') ?? false
 const dateline = date.toLocaleDateString("en-US", {
   weekday: "short",
   month: "short",
@@ -21,11 +24,11 @@ const dateline = date.toLocaleDateString("en-US", {
 ---
 
 <Base title={title} description={deck}>
-  <article class="note-page">
+  <article class="note-page" data-chart={chart} data-name={note.id}>
     <time datetime={date.toISOString()}>{dateline}</time>
     <h1>{title}</h1>
     <p class="lede">{deck}</p>
-    {chart && <figure class="note-chart" data-chart={chart} data-name={note.id}></figure>}
+    {chart && !placed && <figure class="note-chart"></figure>}
     <div class="note-body"><Content /></div>
   </article>
 </Base>
@@ -37,11 +40,11 @@ const dateline = date.toLocaleDateString("en-US", {
 
   // every note's chart gets an Export PNG button under it, once it's drawn,
   // named for the note
-  for (const el of document.querySelectorAll<HTMLElement>(".note-chart")) {
-    const load = sketches[el.dataset.chart as SketchName]
-    if (load)
-      load()
-        .then(tool => embed(el, tool))
-        .then(() => el.after(exportRow(el, el.dataset.name ?? "chart")))
-  }
+  const note = document.querySelector<HTMLElement>(".note-page")
+  const el = note?.querySelector<HTMLElement>(".note-chart")
+  const load = sketches[note?.dataset.chart as SketchName]
+  if (el && load)
+    load()
+      .then(tool => embed(el, tool))
+      .then(() => el.after(exportRow(el, note?.dataset.name ?? "chart")))
 </script>
