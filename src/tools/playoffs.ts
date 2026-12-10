@@ -252,7 +252,7 @@ export const playoffs: Tool<P, D> = {
       .attr("y", 20)
       .attr("text-anchor", "middle")
       .call(agate)
-      .text("← worse · net points in one game · better →")
+      .text("← worse · net points · better →")
 
     const marks: Mark[] = []
     rows.forEach((pl, i) => {
