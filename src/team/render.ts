@@ -4,6 +4,7 @@
 import { line, max, min, scaleLinear, scaleUtc, select, utcMonth } from "d3"
 import { agate, bandColors, buildFrame, logoUrl } from "../kit/frame"
 import { gutterWidth, lineLabels } from "../kit/lines"
+import { nickname } from "../kit/teams"
 import { color, SITE, type } from "../kit/theme"
 import type { Body } from "../kit/tool"
 import { factors as factorList, ordinal } from "../scores/factors"
@@ -47,10 +48,6 @@ const fmtDay = (d: Date) =>
   })
 // "vs. NYK", "at NYK", or "vs." at a neutral site
 const where = (home: boolean | null) => (home === false ? "at" : "vs.")
-const nickname = (name: string) =>
-  name.endsWith("Trail Blazers")
-    ? "Trail Blazers"
-    : (name.split(" ").at(-1) ?? name)
 
 // games back, as newspapers print it
 function gamesBack(gb: number) {

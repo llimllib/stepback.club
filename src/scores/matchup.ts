@@ -13,6 +13,7 @@ import {
   logoUrl,
   type VersusSide,
 } from "../kit/frame"
+import { nickname } from "../kit/teams"
 import { color, font, SITE } from "../kit/theme"
 import {
   factors as factorList,
@@ -235,12 +236,6 @@ const minutes = (v: number) => (v < 0.5 ? "<1" : v.toFixed(0))
 const STARTERS = 5
 // a chance to play under this is shown beside the name
 const DOUBTFUL = 0.8
-
-// "Boston Celtics" → "Celtics", "Portland Trail Blazers" → "Trail Blazers"
-export const nickname = (name: string) =>
-  name.endsWith("Trail Blazers")
-    ? "Trail Blazers"
-    : (name.split(" ").at(-1) ?? name)
 
 // a rating's cell: signed, in blue or red, so its sign reads in grayscale
 // and its color at a glance

@@ -370,6 +370,19 @@ const logoCodes: Record<string, string> = { NOP: "no", UTA: "utah" }
 export const logoUrl = (abbrev: string) =>
   `https://a.espncdn.com/i/teamlogos/nba/500/${logoCodes[abbrev] ?? abbrev.toLowerCase()}.png`
 
+// A team's name for reading, as the team spells it: `name` above has
+// "Trailblazers", which other code may match on, so it's fixed here
+export const teamName = (abbrev: string) =>
+  (teams.get(abbrev)?.name ?? abbrev).replace("Trailblazers", "Trail Blazers")
+
+// a full name's nickname, for "vs. Thunder": "Boston Celtics" →
+// "Celtics", "Portland Trail Blazers" → "Trail Blazers". From an
+// abbreviation, nickname(teamName("POR"))
+export const nickname = (name: string) =>
+  name.endsWith("Trail Blazers")
+    ? "Trail Blazers"
+    : (name.split(" ").at(-1) ?? name)
+
 /* normalize an ESPN abbreviation into our abbreviation */
 export function normalizeESPN(abbrev: string): string {
   return findTeam(abbrev).abbreviation
