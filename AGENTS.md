@@ -110,8 +110,12 @@ shared code was in `docs/lib/`. Don't restore it into the tree.
   knobs; fix the kit instead
 - Rules, not boxes: no `border-radius`, shadows or cards
 - Color: team colors for identity (the header band; marks only in charts
-  with no value colors), `pos`/`neg` for value, `voice` only for
-  annotations
+  with no value colors; a logo beside a name in a table), `pos`/`neg` for
+  value, `voice` only for annotations
+- Tables: rules between rows, signed blue/red values, in-cell bars from
+  one zero at one scale. In a note's table a team is a logo and a game is
+  "vs. Thunder · Oct 20", not caps abbreviations. See "Tables" in the
+  newspaper design doc
 - Accessibility: about 1 in 12 men is colorblind, and charts get posted as
   images, often viewed small. Never let color be the only way to read a
   value: pair it with a sign (`+4`/`−4`), position (which side of zero),

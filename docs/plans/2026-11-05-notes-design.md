@@ -16,7 +16,19 @@ says what they're for; this is how.
 - `src/pages/notes/[slug].astro` renders it: agate dateline, headline,
   serif deck, the chart through the kit's `embed()`, then the body in a
   column of about 65 characters. The URL is `/nba/notes/<date>-<slug>`.
+- The chart goes between the deck and the body, unless the Markdown
+  places it with an empty `<figure class="note-chart"></figure>`, as the
+  split note does after its first paragraph. A placed chart keeps the
+  page's full width; only the text keeps to the column.
+- A table that needs more than Markdown can say (logos, bars; see
+  "Tables" in `2026-10-25-newspaper-design.md`) is HTML in the Markdown,
+  printed by the note's freeze script from its frozen JSON and pasted
+  in: `node scripts/freeze-split.mjs --tables` reprints the split note's
+  without fetching. Still no JS: the bars are inline styles.
 - `notes.astro` lists them, newest first: date, headline, deck.
+- `notes.xml` (`src/pages/notes.xml.ts`) is the RSS feed: headline, deck
+  and link, newest first. A note is in the feed, and on the list, from
+  the deploy that first includes it, so don't push a draft.
 
 ## Its chart
 

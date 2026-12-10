@@ -48,7 +48,9 @@ exported PNG depends on what's installed on the exporting machine.
   - _identity_: team colors, in the chart's header band, and on marks in
     charts that use no value colors (the shooting scatter's dots: primary
     fill, secondary outline). Never in a plot that also uses blue/red for
-    value
+    value. A team's logo beside a name in a table is identity too, and
+    can sit beside blue/red numbers: it labels the row, it isn't a mark
+    on a scale
   - _value_: blue/red for positive/negative, the ends of ColorBrewer's
     colorblind-safe RdBu scale (`#2166ac`, `#b2182b`). Not green/red,
     which red-green colorblind readers (about 1 in 12 men) see as one
@@ -58,6 +60,36 @@ exported PNG depends on what's installed on the exporting machine.
 - **Data layer is crisp; annotation layer is a sketch.** They never mix, so
   the take is always distinguishable from the data.
 - Zero is the strongest line on any signed axis. Gridlines are faint.
+
+## Tables
+
+A newspaper's table, not an infographic's: rules between rows, an ink
+rule above and below, agate caps headers, tabular figures. Written
+2026-12-10 with the split note's tables (`table.split` in `global.css`);
+the players page's total bar came first.
+
+- **A row is a name, not codes.** In a table set beside prose (a note),
+  a team is its logo, 20px, before the player's name, and a game is a
+  small muted serif line under it: "vs. Thunder · Oct 20", "at Hawks ·
+  Dec 8". All-caps abbreviations read as shouting there. A dense
+  reference table (players, scores) can keep abbreviations, where width
+  is the constraint.
+- **Dates as words**: "Oct 20", not "2026-10-20".
+- **Value numbers are signed and colored**: `+6.3` in blue, `−9.3` in
+  red, with a real minus sign. The sign reads without the color.
+- **The number the table is about gets a bar.** In-cell bars from one
+  zero rule, at one scale across every table on the page, so lengths
+  compare between rows and tables. The bar's side of zero gives its sign.
+  Two related values (offense and defense) are a pair of thin bars, one
+  over the other, in a fixed order the header names. A bar is for
+  magnitudes the digits hide: −6.8 and +6.6 look alike; their bars don't.
+- **Weight ranks the columns.** The column the table is ordered by is
+  bold; context (a rank, "Since ’19") is muted or agate.
+- **A row from outside the list** (the note's subject, 73rd of the
+  season) comes last, set off by an ink rule, its name bold.
+- **Not**: zebra stripes, filled or heatmapped cells, colored headers,
+  bars without a zero rule. Color is for value, as everywhere.
+- **On a phone a wide table scrolls sideways** rather than squeezing.
 
 ## The masthead
 
