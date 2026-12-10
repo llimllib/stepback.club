@@ -364,6 +364,12 @@ export function espnAbbrev(abbrev: string): string {
   return t.espnName || t.abbreviation
 }
 
+// ESPN's logo CDN uses the NBA abbreviation, except for these two. (Not the
+// abbreviations in ESPN's analytics data: that's BRK, SAN)
+const logoCodes: Record<string, string> = { NOP: "no", UTA: "utah" }
+export const logoUrl = (abbrev: string) =>
+  `https://a.espncdn.com/i/teamlogos/nba/500/${logoCodes[abbrev] ?? abbrev.toLowerCase()}.png`
+
 /* normalize an ESPN abbreviation into our abbreviation */
 export function normalizeESPN(abbrev: string): string {
   return findTeam(abbrev).abbreviation

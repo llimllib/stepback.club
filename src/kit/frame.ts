@@ -3,7 +3,7 @@
 // legend strip, the chart body, and a footer with the source and the tool's
 // URL. See docs/plans/2026-10-25-newspaper-design.md
 import { create, rgb, select, type Selection } from "d3"
-import { teams } from "./teams"
+import { logoUrl, teams } from "./teams"
 import { color, font, type } from "./theme"
 import type { Body, Description, LegendItem } from "./tool"
 
@@ -63,11 +63,8 @@ export function bandColors(abbrev?: string) {
   return { band, text: "#fff", team }
 }
 
-// ESPN's logo CDN uses the NBA abbreviation, except for these two. (Not the
-// abbreviations in ESPN's analytics data: that's BRK, SAN)
-const logoCodes: Record<string, string> = { NOP: "no", UTA: "utah" }
-export const logoUrl = (abbrev: string) =>
-  `https://a.espncdn.com/i/teamlogos/nba/500/${logoCodes[abbrev] ?? abbrev.toLowerCase()}.png`
+// in teams.ts, which imports nothing, so a freeze script can use it too
+export { logoUrl } from "./teams"
 
 // One team in a two-team band: its name, under its city or over a subhead,
 // and beside it the points it scored. The winner's points are bold, the loser's
