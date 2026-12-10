@@ -178,20 +178,32 @@ export async function predictionFor(game_id: string) {
 // how far a game is from a toss-up
 const lopsided = (p: Prediction) => Math.abs(p.teams[0].win - 0.5)
 
-// The next night's predictions, for the front page: tonight's games not
-// played yet, or, with none, the next day with games. Closest first, so the
-// games worth watching lead
+// The next night's games, for the front page: tonight's, or, with none,
+// the next day with games. The ones not played yet are predictions, closest
+// first, so the games worth watching lead; the ones played (`finals`) keep
+// their place until midnight, with what yarapm predicted for them
 export async function nextNight() {
   let date = today()
-  const played = await gamesOn(date)
-  let games = await predictionsOn(date, new Set(played.map(g => g.game_id)))
-  if (games.length === 0) {
+  const finals = await gamesOn(date)
+  let games = await predictionsOn(date, new Set(finals.map(g => g.game_id)))
+  if (games.length === 0 && finals.length === 0) {
     const next = await nearestGameDay(date, 1)
-    if (!next) return { date, games }
-    date = next
-    games = await predictionsOn(date, new Set())
+    if (next) {
+      date = next
+      games = await predictionsOn(date, new Set())
+    }
   }
-  return { date, games: games.sort((a, b) => lopsided(a) - lopsided(b)) }
+  // a missing log only costs the finals their pick
+  const logged = await loggedFor(finals).catch(e => {
+    console.error(e)
+    return new Map<string, Logged>()
+  })
+  return {
+    date,
+    games: games.sort((a, b) => lopsided(a) - lopsided(b)),
+    finals,
+    logged,
+  }
 }
 
 // Last names, or full names where two share one: OKC's Jalen and Jaylin

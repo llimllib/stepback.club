@@ -948,6 +948,15 @@ time {
   color: var(--muted);
 }
 
+/* whether yarapm picked a final's winner: a check or a cross */
+.board li .pick.right {
+  color: var(--pos);
+}
+
+.board li .pick.wrong {
+  color: var(--neg);
+}
+
 /* the standings' conference heads */
 .board li.conf {
   color: var(--muted);

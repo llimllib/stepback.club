@@ -156,10 +156,12 @@ const kickers = tools(["teams", "rapm"])
     .catch(e => console.error(e))
 
   // the next night's predictions, closest first, under last night's scores.
-  // Each line is the two teams' chances to win, the favorite bold
+  // Each line is the two teams' chances to win, the favorite bold. Tonight's
+  // games already over follow, as final scores, the winner bold, with
+  // whether yarapm picked it
   nextNight()
-    .then(({ date, games: ahead }) => {
-      if (ahead.length === 0) return
+    .then(({ date, games: ahead, finals, logged }) => {
+      if (ahead.length === 0 && finals.length === 0) return
       const day =
         date === today()
           ? "Tonight"
@@ -169,8 +171,9 @@ const kickers = tools(["teams", "rapm"])
               month: "short",
               day: "numeric",
             })
-      document.getElementById("ahead-day")!.textContent =
-        `${day} · Closest first`
+      document.getElementById("ahead-day")!.textContent = ahead.length
+        ? `${day} · Closest first`
+        : day
       const more = document.getElementById("ahead-more") as HTMLAnchorElement
       more.search = `?date=${date}`
       document.getElementById("ahead-games")!.replaceChildren(
@@ -185,6 +188,33 @@ const kickers = tools(["teams", "rapm"])
               li.append(i ? " – " : "", e)
             },
           )
+          return li
+        }),
+        ...finals.map(g => {
+          const li = document.createElement("li")
+          const [a, h] = g.teams
+          ;[
+            `${a.abbrev} ${String(a.pts).padStart(3)}`,
+            `${String(h.pts).padStart(3)} ${h.abbrev}`,
+          ].forEach((text, i) => {
+            const e = document.createElement(i === g.winner ? "b" : "span")
+            e.textContent = text
+            li.append(i ? " – " : "", e)
+          })
+          const pick = logged.get(g.game_id)
+          const status = document.createElement("span")
+          status.className = "ot"
+          status.textContent = ` ${g.status}`
+          li.append(status)
+          // the pick: a check or a cross, so it reads without its color
+          if (pick) {
+            const mark = document.createElement("span")
+            mark.className = pick.right ? "pick right" : "pick wrong"
+            mark.textContent = pick.right ? "✓" : "✗"
+            mark.title = `yarapm picked ${pick.abbrev}: ${pick.right ? "right" : "wrong"}`
+            mark.setAttribute("aria-label", mark.title)
+            li.append(" ", mark)
+          }
           return li
         }),
       )

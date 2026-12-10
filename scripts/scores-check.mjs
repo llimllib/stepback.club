@@ -7,8 +7,8 @@
 //
 // The date is a night with games (default 2026-10-28). Saves
 // shots/scores-<width>.png, shots/scores-ahead-<width>.png,
-// shots/matchup-<width>.png and shots/front-board.png, and exits 1 if a
-// check fails
+// shots/matchup-<width>.png, shots/front-board.png and
+// shots/front-board-finals.png, and exits 1 if a check fails
 import { chromium } from "playwright"
 import fs from "node:fs"
 
@@ -256,7 +256,10 @@ for (const width of [1100, 390]) {
   page.on("pageerror", e => console.error(`[page error] ${e.message}`))
   await page.goto(server)
   await page.waitForSelector("#ahead:not([hidden])", { timeout: 30_000 })
-  const lines = await page.locator("#ahead-games li").allTextContents()
+  // tonight's games already over follow the predictions, as final scores
+  const lines = (
+    await page.locator("#ahead-games li").allTextContents()
+  ).filter(l => !l.includes("Final"))
   const odds = lines.map(l => Math.abs(50 - parseInt(l.slice(4))))
   check(lines.length > 0, `the front page predicts ${lines.length} games`)
   check(
@@ -267,6 +270,32 @@ for (const width of [1100, 390]) {
   await page
     .locator(".lead figcaption")
     .screenshot({ path: "shots/front-board.png" })
+  await page.close()
+}
+
+// the front page late on a night whose games are over: they stay under
+// Tonight as final scores, rather than giving way to the next day's
+// predictions. 2026-12-08 at 10pm Eastern; its games are BOS @ ATL and
+// SAS @ MEM
+{
+  const page = await browser.newPage({
+    deviceScaleFactor: 2,
+    viewport: { width: 1100, height: 900 },
+  })
+  page.on("pageerror", e => console.error(`[page error] ${e.message}`))
+  await page.clock.setFixedTime(new Date("2026-12-09T03:00:00Z"))
+  await page.goto(server)
+  await page.waitForSelector("#ahead:not([hidden])", { timeout: 30_000 })
+  const day = await page.locator("#ahead-day").textContent()
+  const lines = await page.locator("#ahead-games li").allTextContents()
+  check(day === "Tonight", `a night played out is still Tonight (${day})`)
+  check(
+    lines.some(l => /BOS\s+111 –\s+97 ATL Final [✓✗]/.test(l)),
+    `with its final scores: ${lines.join(" | ")}`,
+  )
+  await page
+    .locator(".lead figcaption")
+    .screenshot({ path: "shots/front-board-finals.png" })
   await page.close()
 }
 
