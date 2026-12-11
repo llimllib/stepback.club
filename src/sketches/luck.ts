@@ -8,7 +8,7 @@ import { scaleLinear, select } from "d3"
 import { agate } from "../kit/frame"
 import { placeLabels } from "../kit/labels"
 import { scatterPlot, sign } from "../kit/scatter"
-import { logoUrl, nickname, teams } from "../kit/teams"
+import { hasLogo, logoUrl, nickname, teams } from "../kit/teams"
 import { color, font, type } from "../kit/theme"
 import type { Body, LegendItem, Mark, Tool } from "../kit/tool"
 import frozen from "../notes/2026-12-10-luck.json"
@@ -37,15 +37,6 @@ const fmtPct = (v: number) => v.toFixed(3).replace(/^0/, "")
 const seasonName = (s: number) => `${s - 1}–${String(s).slice(2)}`
 const who = (r: Row) => `${seasonName(r.season)} ${nickname(r.name)}`
 const key = (r: { season: number; team: string }) => `${r.season}:${r.team}`
-// a team's logo: ESPN's for the teams it still has one for, and ours,
-// served from public/logos/, for the SuperSonics, which it doesn't
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
-const ownLogos: Record<string, string> = { SEA: `${base}logos/sea.png` }
-const logoFor = (team: string) => {
-  if (ownLogos[team]) return ownLogos[team]
-  const t = teams.get(team)
-  return t && t.years?.length !== 2 ? logoUrl(team) : undefined
-}
 
 // marks placed by fractions of the body, for charts without data axes
 // throughout
@@ -411,11 +402,11 @@ export const luckrows: Tool<P, D> = {
           .attr("y1", cy + rowH / 2)
           .attr("y2", cy + rowH / 2)
           .attr("stroke", isStar ? color.ink : color.grid)
-      const href = logoFor(r.team)
-      if (href)
+      // the logo the team used that season
+      if (hasLogo(r.team, r.season))
         row
           .append("image")
-          .attr("href", href)
+          .attr("href", logoUrl(r.team, r.season))
           .attr("y", cy - logo / 2)
           .attr("width", logo)
           .attr("height", logo)

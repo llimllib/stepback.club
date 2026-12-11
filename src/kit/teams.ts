@@ -364,11 +364,74 @@ export function espnAbbrev(abbrev: string): string {
   return t.espnName || t.abbreviation
 }
 
-// ESPN's logo CDN uses the NBA abbreviation, except for these two. (Not the
-// abbreviations in ESPN's analytics data: that's BRK, SAN)
-const logoCodes: Record<string, string> = { NOP: "no", UTA: "utah" }
-export const logoUrl = (abbrev: string) =>
-  `https://a.espncdn.com/i/teamlogos/nba/500/${logoCodes[abbrev] ?? abbrev.toLowerCase()}.png`
+// The 30 franchises' abbreviations now. Each has its current logo at
+// public/logos/<abbrev>.png (scripts/logos.mjs fetches them and checks
+// they're all there)
+export const currentTeams = [
+  "ATL",
+  "BOS",
+  "BKN",
+  "CHA",
+  "CHI",
+  "CLE",
+  "DAL",
+  "DEN",
+  "DET",
+  "GSW",
+  "HOU",
+  "IND",
+  "LAC",
+  "LAL",
+  "MEM",
+  "MIA",
+  "MIL",
+  "MIN",
+  "NOP",
+  "NYK",
+  "OKC",
+  "ORL",
+  "PHI",
+  "PHX",
+  "POR",
+  "SAC",
+  "SAS",
+  "TOR",
+  "UTA",
+  "WAS",
+]
+
+// Older logos, for a season before a team's current one: the NBA
+// abbreviation that season, the seasons the logo was used (end years,
+// inclusive), and its file in public/logos/, <abbrev>-<first>.png. Added
+// when something needs one; sportslogos.net has them with their years
+export const eraLogos: {
+  team: string
+  first: number
+  last: number
+  file: string
+}[] = [{ team: "SEA", first: 1996, last: 2001, file: "sea-1996.png" }]
+
+// The site's root, which is /nba/ in the browser (Astro's base) and in
+// Node, where freeze scripts print logos into a note's HTML
+const root = (import.meta.env?.BASE_URL ?? "/nba").replace(/\/?$/, "/")
+
+const eraLogo = (abbrev: string, season?: number) =>
+  season === undefined
+    ? undefined
+    : eraLogos.find(
+        l => l.team === abbrev && l.first <= season && season <= l.last,
+      )
+
+// A team's logo, served by the site: with a season, the logo it used then,
+// if we have it, and otherwise its current one
+export const logoUrl = (abbrev: string, season?: number) =>
+  `${root}logos/${eraLogo(abbrev, season)?.file ?? `${abbrev.toLowerCase()}.png`}`
+
+// whether logoUrl has a file for a team: a franchise's current
+// abbreviation, or an old one in a season we have its logo for (not the
+// 2005 SuperSonics, say)
+export const hasLogo = (abbrev: string, season?: number) =>
+  currentTeams.includes(abbrev) || !!eraLogo(abbrev, season)
 
 // A team's name for reading, as the team spells it: `name` above has
 // "Trailblazers", which other code may match on, so it's fixed here

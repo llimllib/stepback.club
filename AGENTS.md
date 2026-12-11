@@ -28,6 +28,10 @@ or the frame.
   `node scripts/with-dev.mjs npm run shot -- "..."`
 - `node scripts/annotate-test.mjs`: drives labels, notes and arrows, reloads
   from the URL hash, and exports `shots/annotated.png`
+- `node scripts/logos.mjs`: checks every team logo in `public/logos/` is
+  there; `--fetch` downloads the current ones from ESPN again. A team's
+  older logo is a file and a line in `eraLogos` (`src/kit/teams.ts`);
+  `logoUrl(team, season)` picks it for the seasons it covers
 - `node scripts/design-check.mjs`: checks every team's header band passes
   WCAG contrast, and renders an ink-band frame to `shots/ink-band.png`
 - `node scripts/scores-check.mjs [date]`: checks the scores page at desktop
@@ -130,6 +134,6 @@ shared code was in `docs/lib/`. Don't restore it into the tree.
 
 ## Known issues
 
-- `cdn.nba.com` headshots send no CORS headers, so exports drop them. ESPN
-  logos (`a.espncdn.com`) allow CORS. Fix: mirror headshots in nba_data's
-  bucket
+- `cdn.nba.com` headshots send no CORS headers, so exports drop them.
+  Fix: mirror headshots in nba_data's bucket. (Team logos are the site's
+  own, in `public/logos/`, so exports keep them)
