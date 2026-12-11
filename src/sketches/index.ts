@@ -9,6 +9,8 @@ export const sketches: Record<string, Sketch> = {
   changes: () => import("./changes").then(m => m.changes),
   fiveways: () => import("./fiveways").then(m => m.fiveways),
   split: () => import("./split").then(m => m.split),
+  luckscatter: () => import("./luck").then(m => m.luckscatter),
+  luckrows: () => import("./luck").then(m => m.luckrows),
 }
 
 export type SketchName = keyof typeof sketches

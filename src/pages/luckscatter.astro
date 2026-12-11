@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro"
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
+---
+
+<Base title="Records ahead of their ratings" description="The chart of every team after 24 games from the note on records ahead of their ratings, to annotate and export">
+  <h1>Records ahead of their ratings</h1>
+  <p class="lede">
+    The chart of every team after 24 games from
+    <a href={`${base}notes/2026-12-10-luck`}>the note</a>, to annotate and
+    export.
+  </p>
+  <div id="tool"></div>
+</Base>
+
+<script>
+  import { mount } from "../kit/mount"
+  import { luckscatter } from "../sketches/luck"
+  mount(document.getElementById("tool")!, luckscatter)
+</script>
