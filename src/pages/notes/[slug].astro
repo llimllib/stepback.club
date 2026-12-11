@@ -10,8 +10,9 @@ export async function getStaticPaths() {
 const { note } = Astro.props
 const { Content } = await render(note)
 const { title, deck, date, chart } = note.data
-// a note places its chart with an empty <figure class="note-chart"></figure>
-// in its Markdown; without one, the chart goes above the body
+// a note places its charts with empty <figure class="note-chart"
+// data-chart="<sketch>"></figure>s in its Markdown; without one, the
+// frontmatter's chart goes above the body
 const placed = note.body?.includes('class="note-chart"') ?? false
 const dateline = date.toLocaleDateString("en-US", {
   weekday: "short",
@@ -38,13 +39,19 @@ const dateline = date.toLocaleDateString("en-US", {
   import { embed } from "../../kit/mount"
   import { sketches, type SketchName } from "../../sketches"
 
-  // every note's chart gets an Export PNG button under it, once it's drawn,
-  // named for the note
+  // each chart names its sketch, or takes the frontmatter's, and gets an
+  // Export PNG button under it once it's drawn, named for the note, and for
+  // the sketch too when there's more than one
   const note = document.querySelector<HTMLElement>(".note-page")
-  const el = note?.querySelector<HTMLElement>(".note-chart")
-  const load = sketches[note?.dataset.chart as SketchName]
-  if (el && load)
+  const els = [...(note?.querySelectorAll<HTMLElement>(".note-chart") ?? [])]
+  const name = note?.dataset.name ?? "chart"
+  for (const el of els) {
+    const sketch = el.dataset.chart ?? note?.dataset.chart
+    const load = sketches[sketch as SketchName]
+    if (!load) continue
+    const file = els.length > 1 ? `${name}-${sketch}` : name
     load()
       .then(tool => embed(el, tool))
-      .then(() => el.after(exportRow(el, note?.dataset.name ?? "chart")))
+      .then(() => el.after(exportRow(el, file)))
+  }
 </script>

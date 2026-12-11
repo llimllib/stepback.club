@@ -1,4 +1,4 @@
-// Notes: a chart and the take you'd have posted anyway. Each is a Markdown
+// Notes: charts and the take you'd have posted anyway. Each is a Markdown
 // file in src/notes/, with any data it froze beside it. See "Notes" in
 // docs/plans/2026-10-10-site-v2-design.md
 import { defineCollection } from "astro:content"
@@ -14,7 +14,9 @@ const notes = defineCollection({
     // (2026-11-12T08:50:00-05:00): notes sort by it, newest first, and two
     // from one day need the time to sort
     date: z.coerce.date(),
-    // the sketch the note embeds, by its name in src/sketches/index.ts
+    // a sketch, by its name in src/sketches/index.ts, shown above the body
+    // or in a placed <figure class="note-chart"> without a data-chart.
+    // Other charts name their sketch in their figure's data-chart
     chart: z.string().optional(),
   }),
 })

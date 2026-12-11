@@ -31,8 +31,8 @@ Three sections:
   points (season and career), player compare, player and team swarms, team
   diamond (ESPN / CTG / EPM), team shooting (four factors collapsed),
   playoff team net points. Not finalized; we'll find out by building.
-- **Notes**: dated pages, each a chart (live tool state or a sketch, with
-  frozen data) and a caption. The diamond tutorial and the net points design
+- **Notes**: dated pages, with as many charts as they want (live tool
+  state or sketches, with frozen data) and the take. The diamond tutorial and the net points design
   diary become the first two notes.
 
 Cut or archive: table, sortable_table, players, tovpct, team_steals,
