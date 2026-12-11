@@ -15,8 +15,8 @@ says what they're for; this is how.
   Datelines show its day in Eastern time. The body is prose and tables,
   no JS.
 - `src/pages/notes/[slug].astro` renders it: agate dateline, headline,
-  serif deck, its charts through the kit's `embed()`, and the body in a
-  column of about 65 characters. The URL is `/nba/notes/<date>-<slug>`.
+  serif deck, its charts through the kit's `embed()`, and the body, as
+  wide as the charts (720px). The URL is `/nba/notes/<date>-<slug>`.
 - A table that needs more than Markdown can say (logos, bars; see
   "Tables" in `2026-10-25-newspaper-design.md`) is HTML in the Markdown,
   printed by the note's freeze script from its frozen JSON and pasted
@@ -32,8 +32,8 @@ says what they're for; this is how.
 A note has as many charts as it wants, or none.
 
 - Each goes where the Markdown places an empty
-  `<figure class="note-chart" data-chart="<sketch>"></figure>`. A placed
-  chart keeps the page's full width; only the text keeps to the column.
+  `<figure class="note-chart" data-chart="<sketch>"></figure>`. Charts and
+  text share one width.
 - The frontmatter's `chart` is a shorthand for one chart between the deck
   and the body: it's used when the Markdown places none, and a placed
   figure without `data-chart` takes it (as the split note's does).

@@ -202,8 +202,10 @@ Each dot is one player's net points in one playoff game.    (serif)
   name in condensed caps, serif blurb, the controls it takes in agate
   (`SEASON · TEAM · MPG`).
 - **Notes**: the list is date (agate), headline, one-line serif deck. A
-  note is a serif column of about 65 characters with headline, deck and
-  agate dateline; charts break out to full width, like photos.
+  note is a serif column with headline, deck and agate dateline, as wide
+  as its charts (720px). It was a narrower column of about 65 characters
+  with the charts breaking out, like photos, but at 612px against 720px
+  the gap looked like a mistake; changed 2026-12-10.
 
 ## Building it
 

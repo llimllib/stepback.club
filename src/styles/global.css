@@ -1683,8 +1683,7 @@ time {
   }
 }
 
-/* --- a note: a serif column of about 65 characters, with its chart wider,
-   like a photo */
+/* --- a note: a serif column as wide as its charts, 720px */
 
 .index time {
   display: block;
@@ -1718,12 +1717,6 @@ time {
   display: block;
   width: 100%;
   height: auto;
-}
-
-/* the text keeps to a reading column; a chart placed in it takes the
-   page's width */
-.note-body > :not(.note-chart, .export-row) {
-  max-width: 36rem;
 }
 
 .note-body h2 {
