@@ -66,21 +66,16 @@ opened by a rule:
 
 Signed values print their sign, in ink (2026-12-10): colored, the top of
 a list sorted best first was a sea of blue, and the bottom a sea of red,
-saying nothing the order didn't. The color is in the bars. The sorted
-column gets the bar
-(2026-12-10, after the newspaper design's "Tables": the number the table
-is about gets one), so sorted by Beyond box, the bars show whose impact
-the box score misses. The bars share one scale, from the day's lowest
-value in that column to its highest (a rate's, among the qualified),
-so a team's view shows its players against the league. Zero sits where
-that range puts it, about a third of the way in for the total, not in
-the middle, so the best players' bars start close to their numbers. A
-signed value's bar is blue or red; a count's (minutes, points) is gray.
-Sorted by Total, the bar is a pair, offense over defense, on one scale of
-the day's offense and defense ratings, under its own Off/Def head: +4.5
-from defense (Caruso) reads apart from +4.5 from offense.
-The sorted column's head spans the number and the bar, and a gap after
-the bar sets the next column apart. The Role group is muted, as context
+saying nothing the order didn't. The color is in the bars: a pair,
+offense over defense, in a fixed column after Total under its own
+Off/Def head, whatever the sort (2026-12-10), so +4.5 from defense
+(Caruso) reads apart from +4.5 from offense. A bar for the sorted
+column, tried the same day, said little: sorted, the rows near each
+other have similar values, so their bars look alike, and the column
+moved with every sort. The bars share one scale, from the day's lowest
+offense or defense to its highest, so a team's view shows its players
+against the league. Zero sits where that range puts it, not in the
+middle. A gap after the bars sets the next column apart. The Role group is muted, as context
 for the ratings, unless it's sorted by. A team is its logo before the
 name, linking to the team page, not a column of caps abbreviations; on a
 phone the logo stays with the sticky name. Scrolled down, the columns keep their names (2026-12-10): where the table

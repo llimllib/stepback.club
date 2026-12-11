@@ -2602,19 +2602,16 @@ svg.frame a:hover text {
   font-weight: 700;
 }
 
-/* the sorted column's bar, either side of a zero line. It sits against
-   its number, and a gap sets it off from the next column */
+/* offense and defense as a pair of bars after the total, either side of a
+   zero line. They sit against the total, and a gap sets them off from the
+   next column */
 .players .bar {
   padding-left: 0;
   padding-right: 1.4rem;
 }
 
-.players .cols .with-bar {
-  text-align: center;
-}
-
-/* the pair's head names its bars in their order, offense over defense */
-/* centered over the bars: its padding is the bar cell's */
+/* the pair's head names its bars in their order, offense over defense,
+   centered over them: its padding is the bar cell's */
 .players .cols .pair-head {
   text-align: center;
   line-height: 1.1;
@@ -2632,13 +2629,6 @@ svg.frame a:hover text {
 
 .players .track.pair .fill {
   height: 0.35rem;
-}
-
-/* a count's bar (minutes, points): gray, not a value's blue or red, and
-   lighter than ink, which a column of full bars made too heavy */
-.players .fill.count {
-  /* theme.ts's faint */
-  background: #9a968c;
 }
 
 /* the bar's track and fill are the shared ones, .track and .fill */

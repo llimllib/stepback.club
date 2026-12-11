@@ -345,45 +345,36 @@ function playerCell(p: Player, season: number) {
   )
 }
 
-// The sorted column's bar, from zero: the number the table is about gets
-// one. The track runs from the day's lowest value to its highest, among
-// every player rated that day whatever the filter, so a team's players
-// read against the league; zero sits where that range puts it. A box-score
-// rate's range is the qualified players', and the rest are clipped to it
+// Every row's offense and defense as a pair of bars, offense over
+// defense, in a fixed column after the total: +4.5 from defense reads
+// apart from +4.5 from offense. It stays put whatever the sort. A bar for
+// the sorted column said little: sorted, the rows near each other have
+// similar values, so their bars look alike. The track runs from the day's
+// lowest offense or defense to its highest, among every player rated that
+// day whatever the filter, so a team's players read against the league;
+// zero sits where that range puts it. The bars carry the table's color;
+// the numbers are ink, with their signs: colored too, the top of a list
+// sorted best first was a sea of blue
 type Range = { lo: number; hi: number }
 const pct = (v: number, r: Range) =>
   Math.min(100, Math.max(0, (100 * (v - r.lo)) / (r.hi - r.lo)))
-function rangeOf(all: Player[], c: Col): Range {
-  const vs = all
-    .filter(p => !c.rate || p.qualified)
-    // the total's bars are offense and defense
-    .flatMap(p => (c.key === "net" ? [p.off, p.def] : [c.value(p)]))
-    .filter(Number.isFinite)
-  const floor = c.signed ? 1 : 0
-  const lo = Math.min(-floor, ...vs)
-  const hi = Math.max(floor, ...vs)
-  return { lo, hi: hi > lo ? hi : lo + 1 }
+function rangeOf(all: Player[]): Range {
+  const vs = all.flatMap(p => [p.off, p.def]).filter(Number.isFinite)
+  return { lo: Math.min(-1, ...vs), hi: Math.max(1, ...vs) }
 }
-// The bars carry the table's color: a signed value's is blue or red, a
-// count's gray. The numbers are ink, with their signs: colored too, the top
-// of a list sorted best first was a sea of blue that said nothing the
-// order and the bars didn't. Sorted by the total, the bar is a pair,
-// offense over defense, so +4.5 from defense reads apart from +4.5 from
-// offense
-function fill(v: number, r: Range, signedValue: boolean) {
-  const f = el("span", {
-    className: `fill ${signedValue ? sign(v) : "count"}`,
-  })
+function fill(v: number, r: Range) {
+  const f = el("span", { className: `fill ${sign(v)}` })
   const [a, b] = [pct(0, r), pct(Number.isFinite(v) ? v : 0, r)]
   f.style.left = `${Math.min(a, b)}%`
   f.style.width = `${Math.abs(b - a)}%`
   return f
 }
-function bar(fills: HTMLElement[], r: Range) {
+function bar(p: Player, r: Range) {
   const track = el(
     "span",
-    { className: fills.length > 1 ? "track pair" : "track" },
-    ...fills,
+    { className: "track pair" },
+    fill(p.off, r),
+    fill(p.def, r),
   )
   track.style.setProperty("--zero", `${pct(0, r)}%`)
   return el("td", { className: "bar", ariaHidden: "true" }, track)
@@ -400,9 +391,7 @@ export function table(
   onSort: (k: SortKey) => void,
 ) {
   const { shown, unqualified } = rows(all, s)
-  const sorted = cols.find(c => c.key === s.sort)!
-  const range = rangeOf(all, sorted)
-  const paired = sorted.key === "net"
+  const range = rangeOf(all)
   const head = (c: Col) => {
     const on = c.key === s.sort
     const asc = on && s.order === "asc"
@@ -424,21 +413,15 @@ export function table(
       "th",
       {
         scope: "col",
-        className: [
-          opens(c) ? "opens" : "",
-          on ? "sorted" : "",
-          on && !paired ? "with-bar" : "",
-        ]
+        className: [opens(c) ? "opens" : "", on ? "sorted" : ""]
           .filter(Boolean)
           .join(" "),
         ...(on ? { ariaSort: asc ? "ascending" : "descending" } : {}),
-        // the sorted column's head spans its number and its bar, so they
-        // read as one column; a pair's head is its own, naming its order
-        colSpan: on && !paired ? 2 : 1,
       },
       b,
     )
-    return on && paired
+    // the bars' head, after the total's, naming their order
+    return c.key === "net"
       ? [
           th,
           el(
@@ -469,11 +452,7 @@ export function table(
           { className: cls.filter(Boolean).join(" ") },
           c.text(p),
         )
-        if (c !== sorted) return [td]
-        const fills = paired
-          ? [fill(p.off, range, true), fill(p.def, range, true)]
-          : [fill(c.value(p), range, Boolean(c.signed))]
-        return [td, bar(fills, range)]
+        return c.key === "net" ? [td, bar(p, range)] : [td]
       }),
     ),
   )
@@ -554,10 +533,10 @@ export function table(
               "th",
               {
                 scope: "colgroup",
-                // and the bar, in the group of the sorted column
+                // and the bars, after the total
                 colSpan:
                   cols.filter(c => c.group === g.key).length +
-                  (g.key === sorted.group ? 1 : 0),
+                  (g.key === "rating" ? 1 : 0),
               },
               g.label,
             ),
