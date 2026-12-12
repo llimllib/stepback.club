@@ -24,6 +24,8 @@ export interface LabelPoint {
 }
 
 type Side = "right" | "top" | "left" | "bottom"
+// the corners, tried after the sides: in a crowd, the space is often there
+type Corner = "topright" | "bottomright" | "bottomleft" | "topleft"
 export interface Box {
   x0: number
   y0: number
@@ -69,9 +71,19 @@ export function placeLabels(
   const measure = g.append("text").attr("font-size", size)
   const width = (s: string) => measure.text(s).node()!.getComputedTextLength()
 
-  const box = (p: LabelPoint, side: Side, w: number): Box => {
+  const box = (p: LabelPoint, side: Side | Corner, w: number): Box => {
     const h = size
     const d = p.r + pad
+    // a corner's label touches the dot's circle at 45°
+    const c = d * Math.SQRT1_2
+    if (side === "topright")
+      return { x0: p.x + c, y0: p.y - c - h, x1: p.x + c + w, y1: p.y - c }
+    if (side === "bottomright")
+      return { x0: p.x + c, y0: p.y + c, x1: p.x + c + w, y1: p.y + c + h }
+    if (side === "bottomleft")
+      return { x0: p.x - c - w, y0: p.y + c, x1: p.x - c, y1: p.y + c + h }
+    if (side === "topleft")
+      return { x0: p.x - c - w, y0: p.y - c - h, x1: p.x - c, y1: p.y - c }
     if (side === "right")
       return { x0: p.x + d, y0: p.y - h / 2, x1: p.x + d + w, y1: p.y + h / 2 }
     if (side === "left")
@@ -95,6 +107,7 @@ export function placeLabels(
   // the boxes each point's label could take, the side facing the open space
   // first, for the points that get a label
   const sides: Side[] = ["right", "bottom", "left", "top"]
+  const corners: Corner[] = ["topright", "bottomright", "bottomleft", "topleft"]
   const beside = new Map<number, Box[]>()
   for (const [i, p] of points.entries()) {
     const cell = voronoi.cellPolygon(i)
@@ -107,7 +120,7 @@ export function placeLabels(
     const w = width(p.text)
     beside.set(
       i,
-      [sides[k], ...sides.filter((_, j) => j !== k)].map(side =>
+      [sides[k], ...sides.filter((_, j) => j !== k), ...corners].map(side =>
         box(p, side, w),
       ),
     )
@@ -137,22 +150,29 @@ export function placeLabels(
   // in passes, so a label over the unlabeled dots doesn't take a side
   // another label needed to be clear: first the labels with a clear side,
   // then those clear of other labels, over the dots, where the halo keeps
-  // them readable, then those that must show
+  // them readable, then those that must show. The sides go through those
+  // passes before the corners do, so a corner is only where no side would
+  // do, and those that must show take the least bad of all eight
   const order = [...beside.keys()].sort(
     (a, b) => points[b].priority - points[a].priority,
   )
-  const passes = [
-    clear,
-    ...(dots.length ? [clearOfLabels] : []),
-    (b: Box, i: number, bs: Box[]) =>
-      Boolean(points[i].always) && least(b, i, bs),
+  type Ok = (b: Box, i: number, bs: Box[]) => boolean
+  const fits: Ok[] = [clear, ...(dots.length ? [clearOfLabels] : [])]
+  const passes: [Ok, number][] = [
+    ...fits.map(ok => [ok, sides.length] as [Ok, number]),
+    ...fits.map(ok => [ok, Infinity] as [Ok, number]),
+    [
+      (b: Box, i: number, bs: Box[]) =>
+        Boolean(points[i].always) && least(b, i, bs),
+      Infinity,
+    ],
   ]
   const at = new Map<number, Box>()
-  for (const ok of passes)
+  for (const [ok, n] of passes)
     for (const i of order) {
       if (at.has(i)) continue
       const bs = beside.get(i)!
-      const b = bs.find(c => ok(c, i, bs))
+      const b = bs.slice(0, n).find(c => ok(c, i, bs))
       if (!b) continue
       placed.push(b)
       at.set(i, b)

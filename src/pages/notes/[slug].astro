@@ -35,9 +35,43 @@ const dateline = date.toLocaleDateString("en-US", {
 </Base>
 
 <script>
+  import { controlElement } from "../../kit/controls"
   import { exportRow } from "../../kit/export"
   import { embed } from "../../kit/mount"
+  import type { Params } from "../../kit/state"
+  import type { Tool } from "../../kit/tool"
   import { sketches, type SketchName } from "../../sketches"
+
+  // A sketch's question controls, if it has any, in a row over its chart.
+  // A change redraws the chart; the page's URL doesn't change, as a note is
+  // read, not shared at a view. Resolves once the chart is first drawn
+  async function show(el: HTMLElement, tool: Tool<any, any>) {
+    const form = document.createElement("form")
+    form.className = "note-controls"
+    form.hidden = true
+    el.before(form)
+    let params: Params = {}
+    const draw = async () => {
+      const { data, p } = await embed(el, tool, params, { query: false })
+      const controls = tool.controls(data, p)
+      form.hidden = !controls.length
+      form.replaceChildren(
+        ...controls.map(c =>
+          controlElement(c, p, patch => {
+            params = { ...params, ...patch }
+            draw()
+          }),
+        ),
+      )
+    }
+    await draw()
+    // an export names the view, when it isn't the default
+    return () =>
+      Object.entries(params)
+        .filter(([k, v]) => v !== tool.defaults[k])
+        .map(([k]) => `-${k}`)
+        .join("")
+  }
 
   // each chart names its sketch, or takes the frontmatter's, and gets an
   // Export PNG button under it once it's drawn, named for the note, and for
@@ -51,7 +85,7 @@ const dateline = date.toLocaleDateString("en-US", {
     if (!load) continue
     const file = els.length > 1 ? `${name}-${sketch}` : name
     load()
-      .then(tool => embed(el, tool))
-      .then(() => el.after(exportRow(el, file)))
+      .then(tool => show(el, tool))
+      .then(view => el.after(exportRow(el, () => file + view())))
   }
 </script>

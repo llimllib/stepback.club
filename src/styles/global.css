@@ -1708,6 +1708,31 @@ time {
   aspect-ratio: 720 / 790;
 }
 
+/* a sketch's question controls, in a row over its chart */
+.note-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin: 0 0 0.6rem;
+  font-family: var(--agate);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.note-controls label {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  cursor: pointer;
+}
+
+.note-controls input[type="checkbox"] {
+  order: -1;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
 /* its Export PNG button, close under it */
 .note-chart + .export-row {
   margin-top: -1rem;

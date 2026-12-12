@@ -340,11 +340,13 @@ function placeholder(
 
 // A tool's frame at preset params, without controls: for the front page. It
 // resolves once the chart is drawn, which after a failure is when a retry
-// works
+// works. The printed URL carries the params unless `query` is false, as in
+// a note, whose URL is the chart's whatever its controls say
 export function embed<P extends Params, D>(
   root: HTMLElement,
   tool: Tool<P, D>,
   params: Partial<P> = {},
+  { query = true } = {},
 ): Promise<{ data: D; p: P }> {
   return new Promise(resolve => {
     const attempt = async () => {
@@ -354,9 +356,11 @@ export function embed<P extends Params, D>(
         const [data] = await Promise.all([tool.load(p), fontsReady()])
         p = { ...p, ...tool.normalize?.(data, p) }
         // the preset is part of the chart's address
-        const q = new URLSearchParams(
-          Object.entries(params).map(([k, v]) => [k, String(v)]),
-        ).toString()
+        const q = query
+          ? new URLSearchParams(
+              Object.entries(params).map(([k, v]) => [k, String(v)]),
+            ).toString()
+          : ""
         const url = `${SITE}/${tool.id}${q ? `?${q}` : ""}`
         buildFrame(root, "auto", tool.describe(data, p), url, (g, s) =>
           tool.render(g, data, p, s, () => {}),

@@ -166,7 +166,10 @@ export async function toPng(
 // An Export PNG button and its status line, for a chart drawn without the
 // tool's rail, as in a note. It exports whichever frame `chart` holds when
 // clicked, so a redrawn frame is the one exported
-export function exportRow(chart: HTMLElement, name: string): HTMLElement {
+export function exportRow(
+  chart: HTMLElement,
+  name: string | (() => string),
+): HTMLElement {
   const row = document.createElement("div")
   row.className = "export-row"
   const button = document.createElement("button")
@@ -188,7 +191,7 @@ export function exportRow(chart: HTMLElement, name: string): HTMLElement {
     note.textContent = "Exporting…"
     try {
       const { blob, missingImages } = await toPng(svg, base)
-      download(blob, `${name}.png`)
+      download(blob, `${typeof name === "string" ? name : name()}.png`)
       note.textContent = missingImages
         ? `Exported, but ${missingImages} images couldn't be embedded (no CORS)`
         : ""
