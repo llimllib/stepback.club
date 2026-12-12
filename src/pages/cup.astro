@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro"
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
+---
+
+<Base title="The Cup's all-tournament team" description="The chart of every player's net points in the 2026 NBA Cup from the note on its all-tournament team, to annotate and export">
+  <h1>The Cup's all-tournament team</h1>
+  <p class="lede">
+    The chart of every player's net points in the 2026 NBA Cup from
+    <a href={`${base}notes/2026-12-12-cup`}>the note</a>, to annotate and
+    export.
+  </p>
+  <div id="tool"></div>
+</Base>
+
+<script>
+  import { mount } from "../kit/mount"
+  import { cup } from "../sketches/cup"
+  mount(document.getElementById("tool")!, cup)
+</script>

@@ -1908,6 +1908,16 @@ time {
   border-top: var(--rule);
 }
 
+/* a row that made the list the table is about, as the all-tournament team */
+.ranked tr.made .who > span {
+  font-weight: 700;
+}
+
+/* rows added from below the cut: a rule sets them off */
+.note-body table.ranked tr.below td {
+  border-top: var(--rule);
+}
+
 /* the bars' header names a pair in its order, the first over the second */
 .note-body table.ranked .bars {
   text-align: left;
