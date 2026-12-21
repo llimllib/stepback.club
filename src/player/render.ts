@@ -8,6 +8,16 @@ import { hasAll, squash, terms } from "../kit/match"
 import { el, signed } from "../team/render"
 import type { Comp } from "./comps"
 import type { Bio, Game, RatingDay, StatSeason } from "./load"
+import {
+  factorKeys,
+  factors,
+  luckMatters,
+  pool,
+  swings,
+  THIN_POSS,
+  threeLuck,
+  type OnOff,
+} from "./onoff"
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 const dash = "—"
@@ -86,22 +96,25 @@ export function playerBand(b: Bio) {
 
 // --- the career table
 
-export type View = "ratings" | "per-game" | "advanced" | "per-100"
+export type View = "ratings" | "per-game" | "advanced" | "per-100" | "on-off"
 export const views: { key: View; label: string }[] = [
   { key: "ratings", label: "Ratings" },
   { key: "per-game", label: "Per game" },
   { key: "advanced", label: "Advanced" },
   { key: "per-100", label: "Per 100" },
+  { key: "on-off", label: "On/off" },
 ]
 
-// a season of the table: his box score, OpenRAPM and net points, and
-// yarapm on the season's last day. The career row has no ratings
+// a season of the table: his box score, OpenRAPM and net points, yarapm
+// on the season's last day, and his on/off, a traded player's teams
+// together. The career row has no ratings
 export interface CareerRow extends StatSeason {
   age: number
   yOff: number
   yDef: number
   yTot: number
   yPrior: number
+  oo?: OnOff
   career?: boolean
 }
 
@@ -109,12 +122,14 @@ export function careerRows(
   seasons: StatSeason[],
   offset: number | undefined,
   ratings: RatingDay[],
+  onoff: OnOff[],
 ): CareerRow[] {
   const last = new Map<number, RatingDay>()
   for (const r of ratings) last.set(r.season, r)
   return seasons.map(s => {
     const r = last.get(s.season)
     return {
+      oo: pool(onoff.filter(o => o.season === s.season)),
       ...s,
       age: offset === undefined ? NaN : s.season - offset,
       yOff: r?.off ?? NaN,
@@ -180,6 +195,7 @@ export function careerTotal(rows: CareerRow[]): CareerRow {
     yDef: NaN,
     yTot: NaN,
     yPrior: NaN,
+    oo: pool(rows.flatMap(r => (r.oo ? [r.oo] : []))),
   }
 }
 
@@ -192,7 +208,37 @@ interface Col {
   value: (r: CareerRow) => number
   text?: (r: CareerRow) => string
   signed?: boolean
+  // a column of bars after it, drawing it (one) or the two before it,
+  // offense over defense (pair), as /players does a rating's
+  bar?: "one" | "pair"
 }
+
+// the bars: one zero and one scale for all of a table's
+type Span = { lo: number; hi: number }
+const at = (v: number, s: Span) =>
+  Math.min(100, Math.max(0, (100 * (v - s.lo)) / (s.hi - s.lo)))
+function fillAt(v: number, s: Span) {
+  const f = el("span", { className: `fill ${sign(v)}` })
+  const [a, b] = [at(0, s), at(Number.isFinite(v) ? v : 0, s)]
+  f.style.left = `${Math.min(a, b)}%`
+  f.style.width = `${Math.abs(b - a)}%`
+  return f
+}
+function barCell(vs: number[], s: Span) {
+  const track = el(
+    "span",
+    { className: vs.length > 1 ? "track pair" : "track" },
+    ...vs.map(v => fillAt(v, s)),
+  )
+  track.style.setProperty("--zero", `${at(0, s)}%`)
+  return el("td", { className: "bar", ariaHidden: "true" }, track)
+}
+
+const cls = (...c: (string | false)[]) => c.filter(Boolean).join(" ")
+
+// a season's on/off, NaN without it
+const oo = (f: (x: ReturnType<typeof swings>) => number) => (r: CareerRow) =>
+  r.oo ? f(swings(r.oo)) : NaN
 
 const perGame = (f: (r: CareerRow) => number) => (r: CareerRow) =>
   div(f(r), r.gp)
@@ -440,6 +486,60 @@ const viewCols: Record<View, Col[]> = {
       signed: true,
     },
   ],
+  "on-off": [
+    {
+      key: "ooPoss",
+      label: "Poss",
+      title:
+        "His team's possessions with him on the floor. On 1,000, a swing is give or take about 7 points per 100",
+      value: r => r.oo?.on.us.poss ?? NaN,
+      text: r => (r.oo ? r.oo.on.us.poss.toLocaleString("en-US") : dash),
+    },
+    {
+      key: "ooOn",
+      group: "On/off per 100",
+      label: "On",
+      title: "His team's net rating with him on the floor",
+      value: oo(x => x.on),
+      signed: true,
+    },
+    {
+      key: "ooOff",
+      group: "On/off per 100",
+      label: "Off",
+      title:
+        "His team's net rating with him off the floor, including the games he missed",
+      value: oo(x => x.off),
+      signed: true,
+    },
+    {
+      key: "ooSwing",
+      group: "On/off per 100",
+      label: "Swing",
+      title: "On minus off",
+      value: oo(x => x.swing),
+      signed: true,
+      bar: "one",
+    },
+    {
+      key: "ooOffense",
+      group: "Swing",
+      label: "Offense",
+      title: "His team's offense with him on, minus with him off",
+      value: oo(x => x.offense),
+      signed: true,
+    },
+    {
+      key: "ooDefense",
+      group: "Swing",
+      label: "Defense",
+      title:
+        "Points his team allows with him off, minus with him on: positive is good",
+      value: oo(x => x.defense),
+      signed: true,
+      bar: "pair",
+    },
+  ],
   "per-100": [
     {
       key: "pts",
@@ -528,6 +628,21 @@ export function viewTabs(
 const opens = (c: Col, i: number, list: Col[]) =>
   !!c.group && list[i - 1]?.group !== c.group
 
+// a bar's head carries the head's rule; a pair's names its order
+const barHead = (c: Col) =>
+  c.bar === "pair"
+    ? [
+        el(
+          "th",
+          { scope: "col", className: "pair-head", ariaHidden: "true" },
+          el("span", {}, "Off"),
+          el("span", {}, "Def"),
+        ),
+      ]
+    : c.bar
+      ? [el("th", { scope: "col", ariaHidden: "true" })]
+      : []
+
 export interface Sort {
   key: string
   asc: boolean
@@ -558,6 +673,16 @@ export function careerTable(
       )
   // the career, at the foot, where it adds up
   const foot = view === "ratings" || rows.length < 2 ? [] : [careerTotal(rows)]
+  // the bars' scale: every value they draw, the career's too
+  const barred = cols.flatMap((c, i) =>
+    c.bar === "pair" ? [cols[i - 1], c] : c.bar ? [c] : [],
+  )
+  const span = (() => {
+    const vs = [...rows, ...foot]
+      .flatMap(r => barred.map(c => c.value(r)))
+      .filter(Number.isFinite)
+    return { lo: Math.min(-1, ...vs), hi: Math.max(1, ...vs) }
+  })()
 
   const head = (c: Col, i: number, list: Col[]) => {
     const on = sort.key === c.key
@@ -568,17 +693,20 @@ export function careerTable(
       on ? (sort.asc ? " ▲" : " ▼") : "",
     )
     b.addEventListener("click", () => onSort(c.key))
-    return el(
-      "th",
-      {
-        scope: "col",
-        className: [opens(c, i, list) ? "opens" : "", on ? "sorted" : ""]
-          .filter(Boolean)
-          .join(" "),
-        ...(on ? { ariaSort: sort.asc ? "ascending" : "descending" } : {}),
-      },
-      b,
-    )
+    return [
+      el(
+        "th",
+        {
+          scope: "col",
+          className: [opens(c, i, list) ? "opens" : "", on ? "sorted" : ""]
+            .filter(Boolean)
+            .join(" "),
+          ...(on ? { ariaSort: sort.asc ? "ascending" : "descending" } : {}),
+        },
+        b,
+      ),
+      ...barHead(c),
+    ]
   }
   const seasonHead = (() => {
     const on = sort.key === "season"
@@ -606,7 +734,7 @@ export function careerTable(
         "a",
         {
           href,
-          title: `His ${fmtSeason(r.season)} games, and players like him then`,
+          title: `His ${fmtSeason(r.season)} season: his on/off and his games`,
         },
         fmtSeason(r.season),
       )
@@ -619,12 +747,15 @@ export function careerTable(
     return el(
       "tr",
       {
-        className: [
-          r.career ? "career-row" : "",
-          r.season === season ? "current" : "",
-        ]
-          .filter(Boolean)
-          .join(" "),
+        className: cls(
+          !!r.career && "career-row",
+          r.season === season && "current",
+          // on/off on few possessions is mostly noise
+          view === "on-off" &&
+            !r.career &&
+            (r.oo?.on.us.poss ?? 0) < THIN_POSS &&
+            "thin",
+        ),
       },
       first,
       el(
@@ -639,9 +770,15 @@ export function careerTable(
           : "",
         r.teams > 1 ? el("small", {}, ` ${r.teams} teams`) : "",
       ),
-      ...cols.map((c, i) => {
+      ...cols.flatMap((c, i) => {
         const v = c.value(r)
-        return el(
+        const bar =
+          c.bar === "pair"
+            ? [barCell([cols[i - 1].value(r), v], span)]
+            : c.bar
+              ? [barCell([v], span)]
+              : []
+        const td = el(
           "td",
           {
             className: [
@@ -655,6 +792,7 @@ export function careerTable(
           },
           c.text ? c.text(r) : c.signed ? signed(v) : fixed(v),
         )
+        return [td, ...bar]
       }),
     )
   }
@@ -665,14 +803,16 @@ export function careerTable(
   for (let i = 0; i < vc.length;) {
     let j = i
     while (j < vc.length && vc[j].group === vc[i].group) j++
+    // a bar's column is in its number's group
+    const n = j - i + vc.slice(i, j).filter(c => c.bar).length
     groupRow.push(
       vc[i].group
         ? el(
             "th",
-            { scope: "colgroup", colSpan: j - i, className: "opens" },
+            { scope: "colgroup", colSpan: n, className: "opens" },
             vc[i].group!,
           )
-        : el("td", { colSpan: j - i }),
+        : el("td", { colSpan: n }),
     )
     i = j
   }
@@ -694,7 +834,7 @@ export function careerTable(
           { className: "cols" },
           seasonHead,
           el("th", { scope: "col", className: "team" }, "Team"),
-          ...cols.map(head),
+          ...cols.flatMap(head),
         ),
       ),
       el("tbody", {}, ...sorted.map(row)),
@@ -714,6 +854,8 @@ export function compChips(
   comps: (Comp & { name: string })[],
   shown: Pick[],
   age: number,
+  // the season they're like him in, picked below the chart
+  season: number,
   all: { id: string; name: string; label: string }[],
   add: (id: string) => void,
   remove: (id: string) => void,
@@ -814,7 +956,9 @@ export function compChips(
           title:
             "Players whose three seasons up to this age were nearest his in size, role, style and OpenRAPM",
         },
-        Number.isFinite(age) ? `Like him at ${age}` : "Like him",
+        Number.isFinite(age)
+          ? `Like him at ${age} (${fmtSeason(season)})`
+          : "Like him",
       ),
       suggested.length
         ? el("div", { className: "chips" }, ...suggested)
@@ -1008,4 +1152,120 @@ export function playerIndex(
   })
   setTimeout(() => input.focus())
   return el("div", { className: "player-search" }, input, list)
+}
+
+// --- on/off in a season: the four factors with him on and off, a pair
+// of tables a team. The career table's On/off view is above. Data:
+// onoff.ts. Design: https://github.com/llimllib/stepback.club/issues/45
+
+export interface OnOffRow extends OnOff {
+  team: string
+}
+
+export function onoffRows(
+  list: OnOff[],
+  abbrev: (season: number, teamId: string) => string,
+): OnOffRow[] {
+  return list.map(r => ({ ...r, team: abbrev(r.season, r.teamId) }))
+}
+
+// signed, with d decimals: +2.3, −0.041
+const signedTo = (v: number, d: number) => {
+  if (!Number.isFinite(v)) return dash
+  const t = Math.abs(v).toFixed(d)
+  if (+t === 0) return t
+  return v > 0 ? `+${t}` : `−${t}`
+}
+
+function factorText(f: (typeof factorKeys)[number], v: number, diff = false) {
+  if (!Number.isFinite(v)) return dash
+  const x = f.pct ? v * 100 : v
+  const d = f.rate ? 3 : 1
+  const t = diff ? signedTo(x, d) : x.toFixed(d)
+  return f.rate ? t.replace(/^([+−]?)0\./, "$1.") : t
+}
+
+// one side of the ball with him on and off: his team's offense, or its
+// opponents' (his team's defense)
+function factorSide(r: OnOff, side: "us" | "them", caption: string) {
+  const on = factors(r.on[side])
+  const off = factors(r.off[side])
+  return el(
+    "table",
+    { className: "factors" },
+    el("caption", {}, caption),
+    el(
+      "thead",
+      {},
+      el(
+        "tr",
+        {},
+        el("td"),
+        el("th", { scope: "col" }, "On"),
+        el("th", { scope: "col" }, "Off"),
+        el("th", { scope: "col", className: "diff" }, "Diff"),
+      ),
+    ),
+    el(
+      "tbody",
+      {},
+      ...factorKeys.map(f => {
+        const d = on[f.key] - off[f.key]
+        // better for his team: on offense a higher value of a "higher"
+        // factor, on defense a lower one
+        const good = side === "us" ? f.higher : !f.higher
+        // no color for a difference that prints as zero
+        const tone =
+          !Number.isFinite(d) ||
+          Math.abs(f.pct ? d * 100 : d) < (f.rate ? 0.0005 : 0.05)
+            ? ""
+            : d > 0 === good
+              ? "pos"
+              : "neg"
+        return el(
+          "tr",
+          {},
+          el("th", { scope: "row", title: f.title }, f.label),
+          el("td", { className: "num" }, factorText(f, on[f.key])),
+          el("td", { className: "num" }, factorText(f, off[f.key])),
+          el("td", { className: `num ${tone}` }, factorText(f, d, true)),
+        )
+      }),
+    ),
+  )
+}
+
+const pct1 = (v: number) => `${(v * 100).toFixed(1)}%`
+
+// the chosen season's four factors on and off, a pair of tables a team he
+// played for, and a line on his opponents' threes when they're a large
+// part of his defensive swing
+export function onoffFactors(rows: OnOffRow[], season: number) {
+  const mine = rows.filter(r => r.season === season)
+  if (!mine.length)
+    return el("p", { className: "note" }, `No on/off for ${fmtSeason(season)}.`)
+  return el(
+    "div",
+    {},
+    ...mine.flatMap(r => {
+      const who = mine.length > 1 ? `, ${r.team}` : ""
+      const luck = threeLuck(r)
+      const d = swings(r).defense
+      return [
+        el(
+          "div",
+          { className: "onoff-factors" },
+          factorSide(r, "us", `His team's offense${who}`),
+          factorSide(r, "them", `Its opponents${who}`),
+        ),
+        luckMatters(r)
+          ? el(
+              "p",
+              { className: "aside onoff-luck" },
+              `Opponents made ${pct1(luck.on)} of their threes with him on and ${pct1(luck.off)} with him off. At the ${luck.per100.toFixed(1)} threes per 100 possessions they took with him on, that gap is worth about ${signedTo(luck.worth, 1)} points per 100 of his ${signedTo(d, 1)} on defense.`,
+            )
+          : "",
+      ]
+    }),
+  )
 }

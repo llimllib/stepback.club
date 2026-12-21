@@ -2806,6 +2806,20 @@ svg.frame a:hover text {
       inset 0 -1px var(--ink);
   }
 
+  /* the shadows replace the borders, which drew beside them, making the
+     head's rules 2px; the body's are drawn the same way, so they line up
+     with the head's, and with no borders the cells meet, so the rules do */
+  .players .groups th,
+  .players .opens,
+  .players .cols th {
+    border-left: 0;
+    border-bottom: 0;
+  }
+
+  .players tbody .opens {
+    box-shadow: inset 1px 0 var(--ink);
+  }
+
   .players tbody tr.repeat {
     display: none;
   }
@@ -3032,7 +3046,8 @@ svg.frame a:hover text {
 /* the views: text links between rules, the current one in ink */
 .view-tabs {
   display: flex;
-  gap: 1.4rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
   margin: 0 0 0.6rem;
   font-family: var(--agate);
   font-size: 0.75rem;
@@ -3040,7 +3055,9 @@ svg.frame a:hover text {
   text-transform: uppercase;
 }
 
+/* a view's name doesn't break: five wrap whole on a phone */
 .view-tabs a {
+  white-space: nowrap;
   text-decoration: none;
   color: var(--muted);
 }
@@ -3097,6 +3114,67 @@ svg.frame a:hover text {
 .career tfoot tr > * {
   border-top: var(--rule);
   font-weight: 700;
+}
+
+/* the career table's On/off view: a season on few possessions is faint,
+   its numbers mostly noise. The bars are .players's. See
+   https://github.com/llimllib/stepback.club/issues/45 */
+.career tbody tr.thin > * {
+  opacity: 0.45;
+}
+
+/* The season part: a heavy rule, and a head that is its control, "The
+   [2026–27] season". Everything under it is that season; everything above
+   it, his career */
+.season-head {
+  margin: 3rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 3px solid var(--ink);
+  font-family: var(--head);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+.season-head select {
+  font: inherit;
+  padding: 0 0.2rem;
+  vertical-align: baseline;
+  cursor: pointer;
+}
+
+.player-page .season-sub {
+  margin-top: 1.2rem;
+}
+
+/* the chosen season's four factors: his team's offense beside its
+   opponents', each On · Off · Diff with a rule before the difference */
+.onoff-factors {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 22rem));
+  gap: 1.2rem 2.5rem;
+}
+
+.onoff-factors .factors caption {
+  font-size: 0.85rem;
+}
+
+.onoff-factors .factors thead th + th {
+  border-left: 0;
+}
+
+.onoff-factors .factors thead th.diff {
+  border-left: var(--rule);
+}
+
+.onoff-factors + .onoff-factors {
+  margin-top: 1.2rem;
+}
+
+.player-page .onoff-luck {
+  max-width: 40rem;
+  margin-top: 0.8rem;
 }
 
 .chart-actions {
@@ -3298,6 +3376,10 @@ svg.frame a:hover text {
   .comps-row {
     grid-template-columns: minmax(0, 1fr);
     gap: 0.3rem;
+  }
+
+  .onoff-factors {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* the season stays put as the numbers scroll under it */

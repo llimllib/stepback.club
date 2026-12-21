@@ -14,6 +14,7 @@ import Base from "../layouts/Base.astro"
   import { loadingText } from "../kit/mount"
   import { chartFrame, type Line } from "../player/chart"
   import { comparables } from "../player/comps"
+  import { onoffCareer, onoffSeasons, THIN_POSS, type OnOff } from "../player/onoff"
   import {
     bio,
     gameLog,
@@ -31,6 +32,8 @@ import Base from "../layouts/Base.astro"
     compChips,
     fmtSeason,
     gameLogTable,
+    onoffFactors,
+    onoffRows,
     playerBand,
     playerIndex,
     viewTabs,
@@ -46,17 +49,15 @@ import Base from "../layouts/Base.astro"
   const head = (text: string, id: string) =>
     el("h2", { className: "kicker section-head", id }, el("a", { href: `#${id}` }, text))
   const link = (href: string, text: string) => el("a", { href }, text)
-  // the season control, under its agate label
-  function seasonField(select: HTMLSelectElement) {
-    const label = document.createElement("label")
-    label.className = "field"
-    label.append(el("span", {}, "Season"), select)
-    const form = document.createElement("form")
-    form.className = "player-controls one"
-    form.addEventListener("submit", e => e.preventDefault())
-    form.append(label)
-    return form
+  // The season part's head, which is its control: "The [2026–27] season".
+  // Everything under it is that season; everything above, his career
+  function seasonHead(select: HTMLSelectElement) {
+    select.setAttribute("aria-label", "Season")
+    return el("h2", { className: "season-head", id: "season" }, "The ", select, " season")
   }
+  // a head within the season part
+  const subhead = (text: string, id: string) =>
+    el("h3", { className: "kicker section-head season-sub", id }, el("a", { href: `#${id}` }, text))
   // most of a page's comparables
   const MAX_VS = 7
 
@@ -129,6 +130,15 @@ import Base from "../layouts/Base.astro"
     if (!seasons.includes(s.season)) s.season = latest
     const offset = l.offsets.get(s.id)
 
+    // his on/off, every season he played that yarapm's onoff has; fetched
+    // alongside the ratings, and drawn when both are in
+    const onoff: Promise<OnOff[] | undefined> = onoffSeasons()
+      .then(m => onoffCareer(s.id, seasons.filter(x => x >= m.first && x <= m.last).toSorted()))
+      .catch(e => {
+        console.error(e)
+        return undefined
+      })
+
     // yarapm: the seasons it rates that he played, and this one if he's on
     // a team. Each section fails on its own
     const ym = await yarapmSeasons().catch(() => undefined)
@@ -179,7 +189,10 @@ import Base from "../layouts/Base.astro"
       chips.replaceChildren()
       actions.hidden = true
     }
-    const gamesHead = head("Games", "games")
+    const onoffFactorsHolder = el("div")
+    // his on/off, once it's in: the career table's On/off view and the
+    // season's four factors
+    let onoffList: OnOff[] | undefined
     const gamesHolder = el("div")
     const seasonSelect: HTMLSelectElement = document.createElement("select")
     seasonSelect.name = "season"
@@ -211,7 +224,7 @@ import Base from "../layouts/Base.astro"
       }
       tableHolder.replaceChildren(
         careerTable(
-          careerRows(mine, offset, ratings ?? []),
+          careerRows(mine, offset, ratings ?? [], onoffList ?? []),
           s.view,
           sort,
           s.season,
@@ -219,10 +232,21 @@ import Base from "../layouts/Base.astro"
             sort = sort.key === key ? { key, asc: !sort.asc } : { key, asc: false }
             drawTable()
           },
-          season => setSeason(season),
-          season => url({ season }, latest),
+          // a season's link is to the season part: it picks the season and
+          // goes there
+          season => {
+            setSeason(season)
+            history.replaceState(null, "", url({}, latest) + "#season")
+            document.getElementById("season")?.scrollIntoView()
+          },
+          season => url({ season }, latest) + "#season",
         ),
       )
+      // the On/off view says why it's empty
+      if (s.view === "on-off" && !onoffList?.length)
+        tableHolder.prepend(
+          el("p", { className: "note" }, onoffList ? "No on/off for his seasons." : "Couldn't load his on/off."),
+        )
     }
 
     // the age he's compared at, and the players like him then
@@ -281,6 +305,7 @@ import Base from "../layouts/Base.astro"
           compsAt(),
           lines.slice(1).map(x => ({ id: x.id, name: x.name })),
           age,
+          s.season,
           anyone,
           id => {
             if (s.vs.includes(id) || s.vs.length >= MAX_VS) return
@@ -297,10 +322,28 @@ import Base from "../layouts/Base.astro"
       )
     }
 
+    async function drawOnOff() {
+      if (!mine.length) {
+        onoffFactorsHolder.replaceChildren(el("p", { className: "note" }, "No games yet."))
+        return
+      }
+      const list = await onoff
+      if (onoffList !== list) {
+        onoffList = list
+        // the career table's On/off view was drawn without it
+        drawTable()
+      }
+      if (!list) {
+        onoffFactorsHolder.replaceChildren(el("p", { className: "note" }, "Couldn't load his on/off."))
+        return
+      }
+      const rows = onoffRows(list, (season, id) => l.teams.get(season)?.get(id)?.abbrev ?? "")
+      onoffFactorsHolder.replaceChildren(onoffFactors(rows, s.season))
+    }
+
     let loadedGames = 0
     async function drawGames() {
       const n = ++loadedGames
-      gamesHead.firstElementChild!.replaceChildren(`Games, ${fmtSeason(s.season)}`)
       if (!mine.length) {
         gamesHolder.replaceChildren(el("p", { className: "note" }, "No games yet."))
         return
@@ -328,6 +371,7 @@ import Base from "../layouts/Base.astro"
       save()
       drawTable()
       drawChart()
+      drawOnOff()
       drawGames()
     }
 
@@ -344,8 +388,10 @@ import Base from "../layouts/Base.astro"
       chart,
       actions,
       chips,
-      gamesHead,
-      seasonField(seasonSelect),
+      seasonHead(seasonSelect),
+      subhead("On/off", "on-off"),
+      onoffFactorsHolder,
+      subhead("Games", "games"),
       gamesHolder,
       head("Key", "key"),
       el(
@@ -357,6 +403,8 @@ import Base from "../layouts/Base.astro"
           ["Beyond box", "What the lineup data adds: his total minus his box score"],
           ["OpenRAPM", link("https://openrapm.com", "OpenRAPM"), "'s total for the season"],
           ["Net pts", link("https://espnanalytics.com/", "ESPN Analytics"), "' net points per 100 of his team's possessions, from 2018–19. Blank under 200 possessions. In the games, ESPN net points are the points he added in the game: offense, defense and their sum. yarapm doesn't rate single games"],
+          ["On/off", "Raw, not a model: the points his team actually scored minus its opponents', per 100 possessions, with him on the floor and off it, in the regular season. Counted from the NBA's play-by-play, split into lineups by ", link("https://github.com/llimllib/yarapm/", "yarapm"), `, but not adjusted for anything. Off counts the games he missed for the team. Games whose lineups don't add up to the box score are left out. A traded player's teams are added together in the career table, and apart in the season. It's noisy: on 1,000 possessions on, a swing is give or take about 7 points per 100; under ${THIN_POSS} it's faint. A big swing can come from his teammates, his opponents or luck; yarapm's rating sorts out the first two`],
+          ["Opponents' 3P%", "A player has little say over how his opponents shoot threes, so a big gap on and off is mostly luck, and it tends to even out"],
           ["Age", "At the season's end"],
           ["Like him", "The players whose three seasons up to his age in the season picked were nearest his three: height, minutes, scoring, passing, rebounding, steals, blocks, threes and free throws per 100 possessions, usage, true shooting, and OpenRAPM's offense and defense, with height and OpenRAPM counting double. From 2009–10 on, with at least 1,000 minutes"],
           ["Career", "From his totals; rates weighted by minutes, on-court ratings by possessions"],
@@ -364,7 +412,7 @@ import Base from "../layouts/Base.astro"
       ),
     )
     drawTable()
-    await Promise.all([drawGames(), drawChart()])
+    await Promise.all([drawGames(), drawChart(), drawOnOff()])
     status.replaceChildren()
     body.dataset.state = "done"
     // the page is drawn after load, so the browser can't scroll to a

@@ -1,13 +1,14 @@
 // Checks a player's page in a browser: at desktop and phone widths, each of
 // the table's views, a comparable from the URL and one added from the
 // chips, a career before yarapm (2013–14), a career that started before
-// it, an unknown id and the index, and yarapm and ESPN missing. Needs the
+// it, an unknown id and the index, on/off (Zach Edey's, and a traded
+// player's), and yarapm, ESPN and on/off missing. Needs the
 // dev server; an agent runs it as
 //
 //   node scripts/with-dev.mjs node scripts/player-check.mjs [id]
 //
 // The player defaults to Jayson Tatum. Saves shots/player-<width>.png and
-// shots/player-vs.png, and exits 1 if a check fails
+// shots/player-vs.png and shots/player-onoff.png, and exits 1 if a check fails
 import { chromium } from "playwright"
 import fs from "node:fs"
 
@@ -84,6 +85,10 @@ for (const width of [1100, 390]) {
     `${width}px: comparables (${await count(page, ".comps .chip")})`,
   )
   check((await count(page, ".player-games tbody tr")) > 0, `${width}px: games`)
+  check(
+    (await count(page, ".onoff-factors table")) === 2,
+    `${width}px: four factors on and off`,
+  )
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   )
@@ -99,7 +104,7 @@ for (const width of [1100, 390]) {
 // each view, and the career row in all but Ratings
 {
   const page = await open(`?id=${id}`)
-  for (const v of ["Per game", "Advanced", "Per 100", "Ratings"]) {
+  for (const v of ["Per game", "Advanced", "Per 100", "On/off", "Ratings"]) {
     await page.locator(".view-tabs a", { hasText: v }).click()
     const foot = await count(page, ".career tfoot tr")
     check(
@@ -119,12 +124,77 @@ for (const width of [1100, 390]) {
       ?.textContent?.includes("2 players"),
   )
   check(page.url().includes("vs="), `adding ${name?.trim()}: in the URL`)
-  // a season's link picks its games
+  // a season's link picks the season, and goes to the season part
+  const pick = await page
+    .locator(".career tbody tr:last-child .season a")
+    .textContent()
   await page.locator(".career tbody tr:last-child .season a").click()
-  await page.waitForFunction(
-    () => !document.querySelector(".player-games")?.closest("[data-loading]"),
+  check(
+    page.url().includes("season=") && page.url().endsWith("#season"),
+    "a season's link: in the URL",
   )
-  check(page.url().includes("season="), "a season's link: in the URL")
+  const shown = await page.locator("#season select").inputValue()
+  const top = await page
+    .locator("#season")
+    .evaluate(e => e.getBoundingClientRect().top)
+  check(
+    pick.endsWith(shown.slice(2)) && Math.abs(top) < 5,
+    `a season's link: picks ${pick} and goes to it`,
+  )
+  await page.close()
+}
+
+// on/off: Zach Edey's 2026–27, whose defensive swing was mostly his
+// opponents' threes (the luck line says so, while it lasts); the career
+// table's On/off view, and the season's selector
+{
+  const page = await open("?id=1641744&season=2027&view=on-off")
+  check(
+    (await count(page, ".career tbody td.bar")) >= 6,
+    "on/off view: a swing bar and a pair a season",
+  )
+  check(
+    (await count(page, ".onoff-luck")) === 1,
+    "on/off: the line on opponents' threes",
+  )
+  // the career table and the season's on/off, to the games' head
+  const [top, bottom] = await page.evaluate(() =>
+    ["career", "games"].map(
+      h => document.getElementById(h).getBoundingClientRect().top + scrollY,
+    ),
+  )
+  await page.screenshot({
+    path: "shots/player-onoff.png",
+    fullPage: true,
+    clip: { x: 0, y: top - 10, width: 1100, height: bottom - top },
+  })
+  await page.locator("#season select").selectOption("2026")
+  await page.waitForLoadState("networkidle")
+  check(page.url().includes("season=2026"), "the season's selector: in the URL")
+  await page.close()
+}
+
+// a player traded in a season (James Harden, 2025–26): one row for the
+// season in the On/off view, his teams together, and a pair of four
+// factors tables for each team
+{
+  const page = await open("?id=201935&season=2026&view=on-off")
+  const rows = await page
+    .locator(".career tbody .season")
+    .filter({ hasText: "2025–26" })
+    .count()
+  const poss = await page
+    .locator(".career tbody tr.current td.num")
+    .nth(3)
+    .textContent()
+  check(
+    rows === 1 && Number(poss.replace(/,/g, "")) > 4000,
+    `a traded player: one row for his season, both teams (${rows}, ${poss})`,
+  )
+  check(
+    (await count(page, ".onoff-factors table")) === 4,
+    "a traded player: four factors for each team",
+  )
   await page.close()
 }
 
@@ -171,10 +241,15 @@ for (const times of [1, Infinity]) {
   await page.close()
 }
 
-// LeBron, who started before yarapm; Yao Ming, who finished before it
+// LeBron, who started before yarapm; Jeff Nordgaard, who finished before
+// it (1997–98; yarapm rates from 1998–99)
 {
-  const page = await open("?id=2544")
+  const page = await open("?id=2544&view=on-off")
   check((await state(page)) === "done", "a career from 2004: loads")
+  check(
+    (await count(page, ".career tbody td.bar")) >= 30,
+    "a career from 2004: on/off a season",
+  )
   check(
     (await count(page, ".player-chart svg.frame")) === 1,
     "a career from 2004: the chart from 2014",
@@ -182,13 +257,13 @@ for (const times of [1, Infinity]) {
   await page.close()
 }
 {
-  const page = await open("?id=2397")
-  check((await state(page)) === "done", "a career before 2014: loads")
+  const page = await open("?id=999")
+  check((await state(page)) === "done", "a career before yarapm: loads")
   check(
     (await page.locator(".player-chart").textContent()).includes(
       "yarapm rates seasons from",
     ),
-    "a career before 2014: says yarapm doesn't rate it",
+    "a career before yarapm: says yarapm doesn't rate it",
   )
   await page.close()
 }
@@ -209,6 +284,7 @@ for (const times of [1, Infinity]) {
 for (const [what, block] of [
   ["yarapm", "**/yarapm/**"],
   ["ESPN", "**/nba/espn/**"],
+  ["on/off", "**/yarapm/onoff/**"],
 ]) {
   const page = await open(`?id=${id}`, { block })
   check((await state(page)) === "done", `without ${what}: loads`)
@@ -217,12 +293,19 @@ for (const [what, block] of [
     (await count(page, ".player-games tbody tr")) > 0,
     `without ${what}: games`,
   )
+  if (what !== "ESPN")
+    check(
+      (await page.locator("#player").textContent()).includes(
+        "Couldn't load his on/off",
+      ),
+      `without ${what}: on/off says so`,
+    )
   await page.close()
 }
 
 // an unknown id, and none: the search
 {
-  const page = await open("?id=999")
+  const page = await open("?id=0")
   check((await state(page)) === "empty", "unknown id: says so")
   await page.locator(".player-search input").fill("tatum")
   check((await count(page, ".player-index li")) >= 1, "unknown id: a search")

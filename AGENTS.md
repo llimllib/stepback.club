@@ -52,8 +52,10 @@ or the frame.
   `shots/players-filters[-390].png`
 - `node scripts/player-check.mjs [id]`: checks a player's page at desktop
   and phone widths, each view, comparables from the URL and the chips, a
-  career from before yarapm, an unknown id and the search, and yarapm and
-  ESPN missing; saves `shots/player-<width>.png` and `shots/player-vs.png`
+  career from before yarapm, on/off (Edey's, a traded player's), an
+  unknown id and the search, and yarapm, ESPN and on/off missing; saves
+  `shots/player-<width>.png`, `shots/player-vs.png` and
+  `shots/player-onoff.png`
 - `npx astro check`: type check
 - `mise run lint`: formatting (oxfmt), lints (oxlint) and types. Run it
   before every commit; `mise run fmt` fixes the formatting. Nothing else
@@ -99,8 +101,11 @@ shared code was in `docs/lib/`. Don't restore it into the tree.
   rates on a day in one sortable table, plain HTML. See
   `docs/plans/2026-11-18-players-design.md`
 - `src/player/`: a player's page (`/player?id=1628369`), plain HTML: his
-  career in four views, his yarapm by age against comparables
-  (`comps.ts`) in the kit's frame, and a season's games. See
+  career, then one season. The career: a table in five views (On/off
+  from yarapm's `onoff`, `onoff.ts`, #45), and his yarapm by age against
+  comparables (`comps.ts`) in the kit's frame. Under "The [season]
+  season", whose head is the page's one control: that season's four
+  factors on and off, and its games. See
   `docs/plans/2026-11-18-player-page-design.md`
 - `src/notes/`: notes, as Markdown with their frozen data beside them;
   `src/sketches/`: the one-off charts they embed. See
