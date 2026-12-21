@@ -111,7 +111,8 @@ and age.
   isn't the usage leader. Fixed, not a control. The ratings sort without
   them: a small sample is already pulled toward the box score and earlier
   seasons. Anything more (minimums you set, position, ranges on columns)
-  is #43, a slide-in filter panel.
+  is #43, a slide-in filter panel: see
+  `2026-12-21-players-filters-design.md`.
 - No swarm beside the table _(mine)_, unlike D&T's.
 - The page is `/players` and is in the nav, between Teams and Tools
   _(mine)_.

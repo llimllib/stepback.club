@@ -4,6 +4,7 @@
 import { hasAll, squash, terms } from "../kit/match"
 import { logoUrl, teamName } from "../kit/teams"
 import { el, signed } from "../team/render"
+import { matches, type Filters } from "./filters"
 import { QUALIFY, type Player, type Season, type Since } from "./load"
 
 export interface State {
@@ -18,6 +19,8 @@ export interface State {
   // "desc", best first, or "asc", a second click on the column's head
   order: "desc" | "asc"
   q: string
+  // the panel's: see filters.ts
+  filters: Filters
 }
 
 const dash = "—"
@@ -177,7 +180,8 @@ export const sortKeys = new Set<string>(cols.map(c => c.key))
 // the first column of each group, which opens with a rule
 const opens = (c: Col) => cols.find(x => x.group === c.group) === c
 
-// the rows the view shows: its team's, matching its search, by its column
+// the rows the view shows: its team's, matching its search and its
+// filters (the ones its season can answer: see filters.active), by its column
 // in its order, with no value last either way. Sorted by a box-score rate,
 // the players who qualify come first, in either order; `unqualified` is
 // where the rest start, or -1
@@ -188,6 +192,7 @@ export function rows(all: Player[], s: State) {
   const shown = all
     .filter(p => !s.team || p.team === s.team)
     .filter(p => !ts.length || hasAll(squash(p.name), ts))
+    .filter(p => matches(p, s.filters))
     .sort((a, b) => {
       if (col.rate && a.qualified !== b.qualified)
         return +b.qualified - +a.qualified

@@ -56,6 +56,18 @@ const rowCount = page => page.locator(ROW).count()
 const firstName = page =>
   page.locator(ROW).first().locator(".name a.player").innerText()
 const query = page => new URL(page.url()).search
+// set a filter's slider as a drag would, and wait for the redraw
+async function slide(page, name, value) {
+  await page.$eval(
+    `#filters input[name=${name}]`,
+    (i, v) => {
+      i.value = String(v)
+      i.dispatchEvent(new Event("input", { bubbles: true }))
+    },
+    value,
+  )
+  await page.waitForTimeout(100)
+}
 // a column's values, top to bottom, as numbers: "rank" or a column's key
 const column = (page, key) =>
   page.$$eval(
@@ -303,6 +315,186 @@ for (const width of [1100, 390]) {
     .locator(".players-table")
     .screenshot({ path: "shots/players-team.png" })
   await page.close()
+}
+
+// the filters (#43): the panel opens from the status line, filters live,
+// keeps its state in the URL, and the status line says what's on
+{
+  const page = await open("")
+  const panel = page.locator("#filters")
+  check(!(await panel.isVisible()), "filters: closed at first")
+  const total = await rowCount(page)
+  await page.click(".players-status .open-filters")
+  await page.waitForTimeout(300)
+  check(await panel.isVisible(), "filters: open from the status line")
+  // the names stay in sight: the panel covers the right of the table
+  const [name, box] = await Promise.all([
+    page.locator(`${ROW} .name a.player`).first().boundingBox(),
+    panel.boundingBox(),
+  ])
+  check(name.x + name.width < box.x, "filters: the names stay in sight")
+  // and at 1100px, Beyond box: the panel covers the Role group
+  const head = await page
+    .locator(".players thead .cols th", { hasText: "Beyond box" })
+    .boundingBox()
+  check(
+    head.x + head.width <= box.x + 1,
+    `filters: Beyond box stays in sight (${Math.round(head.x + head.width)} ≤ ${Math.round(box.x)})`,
+  )
+
+  // the sliders: Min from 15, Beyond box from +1
+  await slide(page, "mpg-min", 15)
+  await slide(page, "beyond-min", 1)
+  const n = await rowCount(page)
+  check(n > 10 && n < total, `filters: live (${n} of ${total})`)
+  const [mpg, beyond] = await Promise.all([
+    column(page, "mpg"),
+    column(page, "beyond"),
+  ])
+  check(
+    mpg.every(v => v >= 15) && beyond.every(v => v >= 0.95),
+    "filters: every row passes",
+  )
+  check(
+    query(page).includes("mpg=15") && query(page).includes("beyond=1"),
+    `filters: in the URL (${query(page)})`,
+  )
+  check(
+    (
+      await page
+        .locator("#filters .slider", { hasText: "Beyond box" })
+        .innerText()
+    ).includes("≥ +1.0"),
+    "filters: the slider says what it picks",
+  )
+  // a thumb back at its end is no limit
+  await slide(page, "beyond-min", -100)
+  check(
+    !query(page).includes("beyond="),
+    `filters: a thumb at its end is no limit (${query(page)})`,
+  )
+  await slide(page, "beyond-min", 1)
+  // the track's ends are the day's league: Total's reach Wembanyama's
+  const max = +(await page.getAttribute("#filters input[name=net-max]", "max"))
+  check(max > 5 && max < 20, `filters: Total's track ends at ${max}`)
+  const usgMax = +(await page.getAttribute(
+    "#filters input[name=usg-max]",
+    "max",
+  ))
+  check(
+    usgMax < 45,
+    `filters: Usg%'s track runs over the qualified (${usgMax})`,
+  )
+  // a real drag: Total's top thumb, from its end leftward
+  const track = await page
+    .locator("#filters .slider", { hasText: "Total" })
+    .locator(".dual")
+    .boundingBox()
+  const y = track.y + track.height / 2
+  await page.mouse.move(track.x + track.width - 7, y)
+  await page.mouse.down()
+  await page.mouse.move(track.x + track.width * 0.6, y, { steps: 5 })
+  await page.mouse.up()
+  await page.waitForTimeout(100)
+  check(
+    /net=,\d/.test(query(page)),
+    `filters: dragging a thumb sets a maximum (${query(page)})`,
+  )
+  await slide(page, "net-max", 100)
+  const said = await page.locator(".players-status").innerText()
+  check(
+    /of \d+ players/i.test(said) &&
+      /min ≥ 15/i.test(said) &&
+      /\(2\)/.test(said),
+    `filters: the status line says so (${said.replace(/\n/g, " / ")})`,
+  )
+  await page.screenshot({ path: "shots/players-filters.png" })
+
+  await page.keyboard.press("Escape")
+  await page.waitForTimeout(300)
+  check(!(await panel.isVisible()), "filters: Escape closes")
+
+  // a maximum, and a signed one
+  const url = await open("?def=,-1&usg=25")
+  const [def, usg] = await Promise.all([column(url, "def"), column(url, "usg")])
+  check(
+    def.length > 0 && def.every(v => v <= -1) && usg.every(v => v >= 25),
+    `filters: from the URL (${def.length} players)`,
+  )
+  // Clear, in the status line
+  await url.click(".players-status .filtered .clear")
+  check(
+    !query(url).includes("def=") && (await rowCount(url)) === total,
+    "filters: Clear clears them",
+  )
+  await url.close()
+
+  // playing time both ways: a ceiling finds the injured
+  const few = await open("?gp=,5")
+  const gp = await column(few, "gp")
+  check(
+    gp.length > 0 && gp.every(v => !Number.isFinite(v) || v <= 5),
+    `filters: GP at most 5 (${gp.length} players)`,
+  )
+  check(
+    (await few.$eval("#filters input[name=gp-max]", i => i.value)) === "5",
+    "filters: GP's top thumb from the URL",
+  )
+  await few.close()
+
+  // experience, from nba_data's first_season: rookies, not players back
+  // from years away
+  const rookies = await open("?exp=1&sort=beyond")
+  const names = await rookies.$$eval(`${ROW} .name a.player`, as =>
+    as.map(a => a.textContent),
+  )
+  check(
+    names.includes("Zuby Ejiofor") &&
+      names.includes("Tre Donaldson") &&
+      !names.includes("Tacko Fall") &&
+      !names.includes("LeBron James"),
+    `filters: rookies (${names.length}, Ejiofor ${names.indexOf("Zuby Ejiofor") + 1} by beyond box)`,
+  )
+  await rookies.close()
+
+  // position: only where the season has rosters
+  const pos = await open("?pos=C")
+  const ps = await pos.$$eval(`${ROW} .name small`, s =>
+    s.map(x => x.textContent),
+  )
+  check(
+    ps.length > 20 && ps.every(t => /\bC\b|-C|C-/.test(t)),
+    `filters: centers (${ps.length})`,
+  )
+  await pos.close()
+  const old = await open("?season=2026&pos=C")
+  await old.click(".players-status .open-filters")
+  check(
+    !(await old.locator("#filters [aria-label=Position]").isVisible()) &&
+      (await old.locator("#filters input[name=age-min]").first().isVisible()),
+    "filters: no position in a season without rosters",
+  )
+  check(
+    !/\bC\b/.test(await old.locator(".players-status").innerText()),
+    "filters: a position filter it can't answer isn't applied",
+  )
+  await old.close()
+  await page.close()
+
+  // a phone: the whole width, and a button back to the table
+  const phone = await open("?mpg=20", { width: 390 })
+  await phone.click(".players-status .open-filters")
+  await phone.waitForTimeout(300)
+  const pb = await phone.locator("#filters").boundingBox()
+  check(pb.width >= 389, "filters on a phone: the whole width")
+  await phone.screenshot({ path: "shots/players-filters-390.png" })
+  await phone.click("#filters .done")
+  await phone.waitForTimeout(300)
+  check(
+    !(await phone.locator("#filters").isVisible()),
+    "filters on a phone: Show players closes",
+  )
+  await phone.close()
 }
 
 // an unknown season: the latest

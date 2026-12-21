@@ -28,16 +28,35 @@ import Base from "../layouts/Base.astro"
     type State,
   } from "../players/render"
   import { el } from "../team/render"
+  import {
+    active,
+    count,
+    describe,
+    panel,
+    parse,
+    write,
+    type Filters,
+  } from "../players/filters"
 
   const root = document.getElementById("players")!
-  // the status line: the day and the count, and a link down to the key
+  // the status line: the day and the count, what the filters leave out,
+  // and on the right the filters' button and a link down to the key
   const said = el("span")
+  const filtered = el("span", { className: "filtered" })
+  const opener = el("button", { type: "button", className: "open-filters" })
+  opener.setAttribute("aria-controls", "filters")
+  opener.ariaExpanded = "false"
+  opener.addEventListener("click", () => (filters.isOpen ? filters.close() : filters.open()))
   const status = el(
-    "p",
+    "div",
     { className: "players-status" },
-    said,
-    el("a", { href: "#key" }, "What the columns mean ↓"),
+    el("p", {}, said, filtered),
+    el("p", {}, opener, el("a", { href: "#key" }, "What the columns mean ↓")),
   )
+  const filters = panel(f => {
+    s = { ...s, filters: f }
+    draw()
+  }, () => opener)
   const holder = el("div", { className: "players-table" })
   const key = el(
     "dl",
@@ -51,6 +70,7 @@ import Base from "../layouts/Base.astro"
       ["Usg%", "The share of his team's plays he finishes with a shot, free throws or a turnover while he's on the floor"],
       ["TS%", "Points per shot, counting free throws: points ÷ (2 × (FGA + 0.44 × FTA))"],
       ["Qualified", `Sorted by minutes, points, usage or true shooting, the players who've played ${QUALIFY.mpg} minutes a game in a quarter of the games the most-played team has come first, and the rest after a rule, as Basketball Reference does it. The ratings don't need this: a small sample is pulled toward the box score and earlier seasons`],
+      ["Filters", "Experience, position, age, playing time, or a range on any column, all of them at once. A player without a value for a column (true shooting without a shot) is left out by a range on it. A slider's thumb at its end is no limit. Pts, Usg% and TS%'s sliders run over the players who qualify for them. Position is only in seasons with daily rosters, from 2026–27"],
       ["#", "Rank by total among every player rated that day, whatever the filter"],
     ].flatMap(([term, ...def]) => [el("dt", {}, term as string), el("dd", {}, ...def)]),
   )
@@ -64,6 +84,7 @@ import Base from "../layouts/Base.astro"
     sort: (sortKeys.has(q.get("sort") ?? "") ? q.get("sort") : "net") as SortKey,
     order: q.get("order") === "asc" ? "asc" : "desc",
     q: q.get("q") ?? "",
+    filters: parse(q),
   }
   let all: number[] = []
   let data: Season | undefined
@@ -86,7 +107,9 @@ import Base from "../layouts/Base.astro"
     if (s.sort !== "net") out.set("sort", s.sort)
     if (s.order === "asc") out.set("order", "asc")
     if (s.q.trim()) out.set("q", s.q.trim())
-    const search = out.size ? `?${out}` : ""
+    write(s.filters, out)
+    // commas as they are, so a link reads age=,22 and not age=%2C22
+    const search = out.size ? `?${String(out).replaceAll("%2C", ",")}` : ""
     if (search !== location.search)
       history.replaceState(null, "", location.pathname + search)
   }
@@ -100,18 +123,35 @@ import Base from "../layouts/Base.astro"
     ctl.update(data, all, s)
     save()
     const { players, from } = data.on(s.date, s.since)
-    const n = rows(players, s).shown.length
+    // the filters this season can answer
+    const on: Filters = active(s.filters, data.has)
+    const view = { ...s, filters: on }
+    const n = rows(players, view).shown.length
+    const k = count(on)
+    opener.replaceChildren(k ? `Filters (${k})` : "Filters")
+    opener.classList.toggle("on", k > 0)
+    filters.update(s.filters, data.has, n, players.length, players)
+    filtered.replaceChildren()
+    if (k) {
+      const clear = el("button", { type: "button", className: "clear" }, "Clear")
+      clear.addEventListener("click", () => {
+        s = { ...s, filters: { exp: [], pos: [], ranges: {} } }
+        draw()
+      })
+      filtered.append(` ${describe(on).join(" · ")} · `, clear)
+    }
     const last = s.date === data.days.at(-1)
     const finished = s.season !== all[0] && last
     said.replaceChildren(
       finished
         ? `Final ratings of the ${fmtSeason(s.season)} season, with the playoffs. `
         : `As of ${fmtDay(s.date, true)}, from the games before it. `,
-      n === players.length ? `${n} players.` : `${n} of ${players.length} players.`,
+      n === players.length ? `${n} players` : `${n} of ${players.length} players`,
+      k ? ":" : ".",
     )
     holder.replaceChildren(
       // a new column sorts best first; the same one again, the other way
-      table(players, s, from, sort => {
+      table(players, view, from, sort => {
         const order = sort === s.sort && s.order === "desc" ? "asc" : "desc"
         s = { ...s, sort, order }
         draw()
@@ -142,6 +182,6 @@ import Base from "../layouts/Base.astro"
     root.dataset.state = "done"
   }
 
-  root.replaceChildren(ctl.node, status, holder, el("h2", { className: "kicker section-head", id: "key" }, "Key"), key)
+  root.replaceChildren(ctl.node, status, filters.node, holder, el("h2", { className: "kicker section-head", id: "key" }, "Key"), key)
   show()
 </script>

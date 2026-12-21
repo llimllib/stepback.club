@@ -46,9 +46,10 @@ or the frame.
   past season's playoffs and the square size; saves
   `shots/fourfactors-<width>.png` and `shots/fourfactors-team-<width>.png`
 - `node scripts/players-check.mjs`: checks the players page at desktop
-  and phone widths, sorting, the team filter, search, the day slider, a
-  past season and yarapm missing; saves `shots/players-<width>.png` and
-  `shots/players-team.png`
+  and phone widths, sorting, the team filter, search, the day slider, the
+  filter panel, a past season and yarapm missing; saves
+  `shots/players-<width>.png`, `shots/players-team.png` and
+  `shots/players-filters[-390].png`
 - `node scripts/player-check.mjs [id]`: checks a player's page at desktop
   and phone widths, each view, comparables from the URL and the chips, a
   career from before yarapm, an unknown id and the search, and yarapm and

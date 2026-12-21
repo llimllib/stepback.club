@@ -2451,8 +2451,247 @@ svg.frame a:hover text {
   color: var(--muted);
 }
 
+.players-status p {
+  margin: 0;
+}
+
+/* the filters' button and the key's link stay on the right, wrapped or not */
+.players-status p + p {
+  display: flex;
+  gap: 1.5rem;
+  margin-left: auto;
+}
+
 .players-status a {
   color: var(--ink);
+}
+
+/* the filters' button and their Clear read as links, in the line's agate */
+.players-status button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.players-status .filtered,
+.players-status .open-filters.on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* --- the filters (#43): a column on the right edge of the screen, over
+   the Role columns, behind a rule; the table filters live under it. See
+   docs/plans/2026-12-21-players-filters-design.md */
+.filters {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  /* about the Role group's width at 1100px, so Beyond box stays in sight */
+  width: 14.6rem;
+  overflow-y: auto;
+  padding: 0 0.7rem 1rem;
+  background: var(--paper);
+  border-left: 3px solid var(--ink);
+  font-family: var(--agate);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transform: translateX(100%);
+  visibility: hidden;
+  transition:
+    transform 0.18s ease-out,
+    visibility 0s 0.18s;
+}
+
+.filters.open {
+  transform: none;
+  visibility: visible;
+  transition: transform 0.18s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .filters,
+  .filters.open {
+    transition: none;
+  }
+}
+
+.filters-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0.8rem 0 0.3rem;
+  border-bottom: var(--rule);
+}
+
+.filters-head h2 {
+  margin: 0;
+  font-family: var(--head);
+  font-size: 1.6rem;
+  letter-spacing: 0;
+}
+
+.filters button {
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.filters .x {
+  padding: 0 0.2rem;
+  border: 0;
+  background: none;
+  font-family: var(--head);
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.filters .count {
+  margin: 0.4rem 0 0;
+  color: var(--muted);
+}
+
+.filters .group {
+  margin: 0;
+  padding: 0.5rem 0 0.7rem;
+  border: 0;
+  border-bottom: var(--rule);
+  min-width: 0;
+}
+
+.filters legend {
+  float: left;
+  width: 100%;
+  padding: 0 0 0.4rem;
+  color: var(--muted);
+}
+
+/* the rows start under the legend, which floats so it sits inside the
+   fieldset's rules */
+.filters .group > :not(legend) {
+  clear: both;
+}
+
+.filters .check {
+  color: var(--ink);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* experience and position: a label, then checkboxes */
+.filters .checks {
+  display: grid;
+  grid-template-columns: 5rem repeat(3, max-content);
+  align-items: center;
+  gap: 0 0.6rem;
+  margin: 0.15rem 0 0.35rem;
+}
+
+.filters .checks .label {
+  color: var(--ink);
+}
+
+/* a row the season's data can't answer */
+.filters .checks[hidden] {
+  display: none;
+}
+
+.filters .check input {
+  margin: 0 0.15rem 0 0;
+  vertical-align: -0.1rem;
+}
+
+/* a column's range: its name and what's picked over a two-thumb slider
+   (the tools' .dual), whose ends are the day's league */
+.filters .slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  margin-top: 0.35rem;
+}
+
+.filters .slider .label {
+  color: var(--ink);
+}
+
+.filters .slider .value {
+  color: var(--muted);
+}
+
+.filters .slider.on .value {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.filters .slider .dual {
+  grid-column: 1 / -1;
+}
+
+/* no limit: the track is faint, so the filters that are on stand out */
+.filters .slider:not(.on) .dual::before {
+  background: #dcd7ca;
+}
+
+.filters .dual input:disabled::-webkit-slider-thumb {
+  border-color: var(--muted);
+  cursor: default;
+}
+
+.filters .dual input:disabled::-moz-range-thumb {
+  border-color: var(--muted);
+  cursor: default;
+}
+
+.filters-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-top: 0.8rem;
+}
+
+.filters-foot .clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+/* on a phone, where the panel covers the whole table: done, back to it */
+.filters-foot .done {
+  display: none;
+  padding: 0.4rem 0.8rem;
+  border: var(--rule);
+  border-radius: 0;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+@media (max-width: 760px) {
+  .filters {
+    width: 100%;
+    border-left: 0;
+  }
+
+  .filters-foot {
+    position: sticky;
+    bottom: -1rem;
+    padding-bottom: 1rem;
+    background: var(--paper);
+    border-top: var(--rule);
+  }
+
+  .filters-foot .done {
+    display: block;
+  }
 }
 
 .players-table .scroll {

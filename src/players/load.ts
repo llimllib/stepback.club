@@ -4,6 +4,7 @@
 // (games, minutes, points, usage, true shooting) up to that day. No DOM
 // here; see render.ts. Design: docs/plans/2026-11-18-players-design.md
 import { metadata, read, type Row } from "../kit/data"
+import type { Has } from "./filters"
 
 export interface Player {
   player_id: string
@@ -13,6 +14,9 @@ export interface Player {
   team: string
   position: string
   age: number
+  // his season in the league, 1 a rookie, from nba_data's first_season;
+  // NaN until it publishes it (nba_data#125)
+  years: number
   // this regular season, in the games before the day
   gp: number
   mpg: number
@@ -47,6 +51,8 @@ export interface Season {
   // the game days yarapm rates, oldest first, as YYYY-MM-DD
   days: string[]
   teams: { abbrev: string; name: string }[]
+  // what its data can filter by: see filters.ts
+  has: Has
   // every player rated on a day, with his change since the baseline day,
   // built on demand
   on(day: string, since: Since): { players: Player[]; from?: string }
@@ -88,60 +94,76 @@ const plays = (r: Row) => r.fga + 0.44 * r.fta + r.tov
 const none = () => [] as Row[]
 
 export async function loadSeason(season: number): Promise<Season> {
-  const [ratings, names, lastNames, teams, logs, teamLogs, games, bio, roster] =
-    await Promise.all([
-      read("yarapm", "ratings_daily", season, [
-        "as_of_date",
-        "player_id",
-        "team_id",
-        "o_rating",
-        "d_rating",
-        "rating",
-        "o_prior",
-        "d_prior",
-      ]),
-      read("stats", "player_seasons", season, ["player_id", "name"]),
-      read("stats", "player_seasons", season - 1, ["player_id", "name"]).catch(
-        none,
-      ),
-      read("stats", "team_seasons", season, [
-        "team_id",
-        "nba_abbrev",
-        "full_name",
-        "is_nba",
-      ]),
-      read("stats", "player_game_logs", season, [
-        "game_id",
-        "player_id",
-        "team_id",
-        "game_date",
-        "min",
-        "pts",
-        "fga",
-        "fta",
-        "tov",
-      ]),
-      read("stats", "team_game_logs", season, [
-        "game_id",
-        "team_id",
-        "min",
-        "fga",
-        "fta",
-        "tov",
-      ]),
-      read("stats", "games", season, ["game_id", "game_type"]),
-      read("stats", "player_season_stats", season, [
-        "player_id",
-        "season_type",
-        "age",
-      ]).catch(none),
-      // positions: only the current season has daily rosters
-      read("stats", "rosters_daily", season, [
-        "as_of_date",
-        "player_id",
-        "position",
-      ]).catch(none),
-    ])
+  const [
+    ratings,
+    names,
+    lastNames,
+    teams,
+    logs,
+    teamLogs,
+    games,
+    bio,
+    roster,
+    firsts,
+  ] = await Promise.all([
+    read("yarapm", "ratings_daily", season, [
+      "as_of_date",
+      "player_id",
+      "team_id",
+      "o_rating",
+      "d_rating",
+      "rating",
+      "o_prior",
+      "d_prior",
+    ]),
+    read("stats", "player_seasons", season, ["player_id", "name"]),
+    read("stats", "player_seasons", season - 1, ["player_id", "name"]).catch(
+      none,
+    ),
+    read("stats", "team_seasons", season, [
+      "team_id",
+      "nba_abbrev",
+      "full_name",
+      "is_nba",
+    ]),
+    read("stats", "player_game_logs", season, [
+      "game_id",
+      "player_id",
+      "team_id",
+      "game_date",
+      "min",
+      "pts",
+      "fga",
+      "fta",
+      "tov",
+    ]),
+    read("stats", "team_game_logs", season, [
+      "game_id",
+      "team_id",
+      "min",
+      "fga",
+      "fta",
+      "tov",
+    ]),
+    read("stats", "games", season, ["game_id", "game_type"]),
+    read("stats", "player_season_stats", season, [
+      "player_id",
+      "season_type",
+      "age",
+    ]).catch(none),
+    // positions: only the current season has daily rosters
+    read("stats", "rosters_daily", season, [
+      "as_of_date",
+      "player_id",
+      "position",
+    ]).catch(none),
+    // a player's first NBA season, a column nba_data is adding
+    // (nba_data#125): without it, there's no experience filter
+    read("stats", "player_seasons", season, [
+      "player_id",
+      "first_season",
+    ]).catch(none),
+  ])
 
   const name = new Map(
     [...lastNames, ...names].map(p => [p.player_id, p.name as string]),
@@ -151,6 +173,11 @@ export async function loadSeason(season: number): Promise<Season> {
     bio
       .filter(r => r.season_type === "regular_season")
       .map(r => [r.player_id, r.age as number]),
+  )
+  const first = new Map(
+    firsts
+      .filter(r => Number.isFinite(Number(r.first_season ?? NaN)))
+      .map(r => [r.player_id, Number(r.first_season)]),
   )
   const regular = new Set(
     games.filter(g => g.game_type === "regular_season").map(g => g.game_id),
@@ -251,6 +278,9 @@ export async function loadSeason(season: number): Promise<Season> {
         team: abbrev.get(r.team_id ?? s?.team) ?? "",
         position: position.get(r.player_id) ?? "",
         age: age.get(r.player_id) ?? NaN,
+        years: first.has(r.player_id)
+          ? season - first.get(r.player_id)! + 1
+          : NaN,
         gp: s?.gp ?? 0,
         mpg: s?.gp ? s.min / s.gp : NaN,
         ppg: s?.gp ? s.pts / s.gp : NaN,
@@ -288,6 +318,10 @@ export async function loadSeason(season: number): Promise<Season> {
       .filter(t => t.is_nba)
       .map(t => ({ abbrev: t.nba_abbrev, name: t.full_name }))
       .sort((a, b) => a.name.localeCompare(b.name)),
+    has: {
+      experience: first.size > 0,
+      position: roster.some(r => r.position),
+    },
     on,
   }
 }
