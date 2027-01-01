@@ -5,6 +5,7 @@
 import { max, mean, scaleLinear, select } from "d3"
 import { metadata, read } from "../kit/data"
 import { agate, logoUrl } from "../kit/frame"
+import { teamUrl } from "../kit/links"
 import { color, font, type } from "../kit/theme"
 import type { Body, Mark, Tool } from "../kit/tool"
 import {
@@ -55,7 +56,6 @@ interface D {
   epmDate?: Date
 }
 
-const teamBase = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 const fmtSeason = (s: number) => `${s - 1}–${String(s).slice(2)}`
 const fmtDate = (d: Date) =>
   d.toLocaleDateString("en-US", {
@@ -486,9 +486,7 @@ export const standings: Tool<P, D> = {
           .attr("fill", color.muted)
           .text(seed.get(t)!)
         // the logo and abbreviation link to the team's page
-        const link = row
-          .append("a")
-          .attr("href", `${teamBase}team?team=${t.abbrev}`)
+        const link = row.append("a").attr("href", teamUrl(t.abbrev))
         link
           .append("image")
           .attr("href", logoUrl(t.abbrev))

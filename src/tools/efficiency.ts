@@ -7,6 +7,7 @@
 import { max, mean, scaleLinear, select } from "d3"
 import { metadata, read } from "../kit/data"
 import { agate, logoUrl } from "../kit/frame"
+import { teamUrl } from "../kit/links"
 import { nudge } from "../kit/strip"
 import {
   byTeam,
@@ -530,14 +531,16 @@ export const efficiency: Tool<P, D> = {
         .attr("font-size", fs * 0.85)
         .attr("fill", color.muted)
         .text(i + 1)
-      row
+      // the logo and abbreviation link to the team's page
+      const link = row.append("a").attr("href", teamUrl(t.abbrev))
+      link
         .append("image")
         .attr("href", logoUrl(t.abbrev))
         .attr("x", 26)
         .attr("y", cy - logo / 2)
         .attr("width", logo)
         .attr("height", logo)
-      const name = row
+      const name = link
         .append("text")
         .attr("x", 30 + logo)
         .attr("y", cy + fs * 0.35)

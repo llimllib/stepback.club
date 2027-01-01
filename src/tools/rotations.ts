@@ -18,11 +18,11 @@ import {
 import { lookups, read, readWhere, type Row as DataRow } from "../kit/data"
 import { agate, cityAndName, type VersusSide } from "../kit/frame"
 import { halo } from "../kit/halo"
+import { playerUrl } from "../kit/links"
 import { color, type } from "../kit/theme"
 import type { Body, Mark, Tool } from "../kit/tool"
 
 const seasons = [2027, 2026, 2025]
-const siteBase = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 
 // game is a game id; empty means the team's latest game
 // all: every field goal and turnover on the bars, not just fouls
@@ -874,7 +874,7 @@ export const rotations: Tool<P, D> = {
       // the name links to the player's page
       row
         .append("a")
-        .attr("href", `${siteBase}player?id=${r.player_id}`)
+        .attr("href", playerUrl(r.player_id))
         .append("text")
         .attr("x", 0)
         .attr("y", 4.5)

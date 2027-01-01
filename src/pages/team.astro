@@ -38,7 +38,7 @@ import Base from "../layouts/Base.astro"
   async function index() {
     const teams = await teamList(await latestSeason())
     document.title = "Teams · Step Back Club"
-    body.replaceChildren(el("h1", {}, "Teams"), teamIndex(teams as any, base))
+    body.replaceChildren(el("h1", {}, "Teams"), teamIndex(teams as any))
   }
 
   async function show() {

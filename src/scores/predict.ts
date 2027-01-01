@@ -24,6 +24,7 @@ import {
 const MISSING_MIN = 8
 
 export interface Missing {
+  id: string
   name: string
   // his chance of playing
   play: number
@@ -142,7 +143,7 @@ export async function predictionsOn(
       net: rating.get(id)?.net ?? NaN,
       full: rating.get(id)?.full_net ?? NaN,
       missing: shortNames(out.map(m => names.get(m.id) ?? "")).map(
-        (name, i) => ({ name, play: out[i].play }),
+        (name, i) => ({ id: out[i].id, name, play: out[i].play }),
       ),
     }
   }

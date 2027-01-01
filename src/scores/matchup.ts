@@ -13,6 +13,7 @@ import {
   logoUrl,
   type VersusSide,
 } from "../kit/frame"
+import { playerUrl, teamUrl } from "../kit/links"
 import { nickname } from "../kit/teams"
 import { color, font, SITE } from "../kit/theme"
 import {
@@ -62,6 +63,7 @@ export const models: { key: Model; label: string; title: string }[] = [
 ]
 
 export interface LineupPlayer {
+  id: string
   name: string
   // expected minutes, counting the chance he doesn't play
   min: number
@@ -168,6 +170,7 @@ export async function matchup(game_id: string): Promise<Matchup | undefined> {
     const players = rows
       .filter(r => r.team_id === team.team_id)
       .map(r => ({
+        id: r.player_id as string,
         name: name.get(r.player_id) ?? r.player_id,
         min: r.min,
         play: r.play_prob,
@@ -248,11 +251,14 @@ function num(v: number, className = "") {
   )
 }
 
-// a player's name, with his chance to play beside it when it's in doubt
+// a player's name, linking to his page, with his chance to play beside it
+// when it's in doubt
 function nameCell(p: LineupPlayer | undefined) {
   const th = el("th", { scope: "row", className: "name" })
   if (!p) return th
-  th.append(p.name)
+  th.append(
+    el("a", { className: "player-link", href: playerUrl(p.id) }, p.name),
+  )
   if (p.play < DOUBTFUL)
     th.append(
       " ",
@@ -260,8 +266,6 @@ function nameCell(p: LineupPlayer | undefined) {
     )
   return th
 }
-
-const teamBase = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 
 // a band's subhead: the team's record going in, its chance to win and
 // yarapm's expected points
@@ -296,7 +300,7 @@ function teamHead(l: Lineup, side: "away" | "home", colSpan: number) {
           "a",
           {
             className: "team-link",
-            href: `${teamBase}team?team=${l.team.abbrev}`,
+            href: teamUrl(l.team.abbrev),
           },
           el("span", { className: "tname full" }, l.team.name),
           el("span", { className: "tname short" }, nickname(l.team.name)),

@@ -3,6 +3,7 @@
 // https://github.com/llimllib/stepback.club/issues/40
 import { line, max, min, scaleLinear, scaleUtc, select, utcMonth } from "d3"
 import { agate, bandColors, buildFrame, logoUrl } from "../kit/frame"
+import { playerUrl, teamUrl } from "../kit/links"
 import { gutterWidth, lineLabels } from "../kit/lines"
 import { nickname } from "../kit/teams"
 import { color, SITE, type } from "../kit/theme"
@@ -21,7 +22,6 @@ export function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 const dash = "—"
-const siteBase = import.meta.env.BASE_URL.replace(/\/?$/, "/")
 // signed, one decimal: +5.1, −0.4
 export const signed = (v: number) => {
   if (!Number.isFinite(v)) return dash
@@ -122,7 +122,7 @@ export function nowStrip(p: TeamPage, base: string) {
           "p",
           { className: "now-big" },
           `${where(n.home)} `,
-          teamLink(n.opp.abbrev, base, n.opp.abbrev),
+          teamLink(n.opp.abbrev),
         ),
         el(
           "p",
@@ -161,7 +161,7 @@ export function nowStrip(p: TeamPage, base: string) {
             last.win ? "W" : "L",
           ),
           ` ${last.pts}–${last.allowed} ${where(last.home)} `,
-          teamLink(last.opp.abbrev, base, last.opp.abbrev),
+          teamLink(last.opp.abbrev),
         ),
         el("p", { className: "now-sub" }, shortDate(last.date)),
         el(
@@ -210,8 +210,7 @@ export function nowStrip(p: TeamPage, base: string) {
   return el("section", { className: "now" }, ...cells)
 }
 
-const teamLink = (abbrev: string, base: string, text: string) =>
-  el("a", { href: `${base}team?team=${abbrev}` }, text)
+const teamLink = (abbrev: string) => el("a", { href: teamUrl(abbrev) }, abbrev)
 
 const rotations = (p: TeamPage, g: TeamGame, base: string) =>
   `${base}rotations?season=${p.season}&team=${p.team.abbrev}&game=${g.game_id}`
@@ -371,7 +370,7 @@ function playerName(pl: RosterPlayer) {
   const th = el(
     "th",
     { scope: "row", className: "name" },
-    el("a", { href: `${siteBase}player?id=${pl.player_id}` }, pl.name),
+    el("a", { href: playerUrl(pl.player_id) }, pl.name),
   )
   if (pl.injury) {
     const returns = pl.injury.returns
@@ -504,7 +503,7 @@ export function gameLogTable(p: TeamPage, base: string) {
           `${g.home === false ? "@" : "vs"} `,
           logo(g.opp.abbrev, 18),
           " ",
-          teamLink(g.opp.abbrev, base, g.opp.abbrev),
+          teamLink(g.opp.abbrev),
           g.kind ? el("small", {}, ` ${g.kind}`) : "",
         ),
         el(
@@ -823,7 +822,6 @@ export function teamIndex(
     conference: string
     division: string
   }[],
-  base: string,
 ) {
   const confs = ["East", "West"]
   return el(
@@ -850,7 +848,7 @@ export function teamIndex(
                 {},
                 el(
                   "a",
-                  { href: `${base}team?team=${t.nba_abbrev}` },
+                  { href: teamUrl(t.nba_abbrev) },
                   logo(t.nba_abbrev, 28),
                   t.full_name,
                 ),

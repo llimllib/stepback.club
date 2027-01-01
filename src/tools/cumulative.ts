@@ -4,6 +4,7 @@
 import { format, line, max, precisionFixed, scaleLinear, select, sum } from "d3"
 import { metadata, read } from "../kit/data"
 import { agate } from "../kit/frame"
+import { playerUrl } from "../kit/links"
 import { gutterWidth, lineLabels, lineStyle } from "../kit/lines"
 import { color, type } from "../kit/theme"
 import type { Body, Mark, Tool } from "../kit/tool"
@@ -409,6 +410,7 @@ export const cumulative: Tool<P, D> = {
         sub: `${fmt(ends[i].v)} · ${ends[i].n} g`,
         x: x(ends[i].n),
         y: y(ends[i].v),
+        href: playerUrl(s.id),
       })),
       plotW,
       plotH,

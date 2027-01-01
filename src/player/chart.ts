@@ -5,6 +5,7 @@
 // docs/plans/2026-11-18-player-page-design.md
 import { format, line, max, precisionFixed, scaleLinear, select } from "d3"
 import { agate, buildFrame } from "../kit/frame"
+import { playerUrl } from "../kit/links"
 import {
   gutterWidth,
   lineLabels,
@@ -320,6 +321,8 @@ export function drawByAge(
           sub: e.sub,
           x: x(e.end.age, e.end.frac),
           y: y(e.end.trend),
+          // the player page's own player doesn't link to the page he's on
+          href: opts.lead && i === 0 ? undefined : playerUrl(s.id),
         },
       ]
     }),

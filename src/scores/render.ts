@@ -3,6 +3,7 @@
 // not played yet, yarapm's prediction. Plain DOM; the data is load.ts's and
 // predict.ts's
 import { logoUrl } from "../kit/frame"
+import { playerUrl, teamUrl } from "../kit/links"
 import {
   roundToSum,
   sides,
@@ -86,10 +87,10 @@ function logo(t: { abbrev: string }) {
 }
 
 // a team's abbreviation, linking to its page
-function teamLink(t: { abbrev: string; name: string }, base: string) {
+function teamLink(t: { abbrev: string; name: string }) {
   return el(
     "a",
-    { className: "team-link", href: `${base}team?team=${t.abbrev}` },
+    { className: "team-link", href: teamUrl(t.abbrev) },
     el("abbr", { title: t.name }, t.abbrev),
   )
 }
@@ -126,7 +127,7 @@ export function gameBlock(g: Game, base: string) {
       el(
         "th",
         { scope: "row" },
-        teamLink(t, base),
+        teamLink(t),
         " ",
         el("span", { className: "record" }, `${t.wins}-${t.losses}`),
       ),
@@ -252,7 +253,7 @@ export function predictionBlock(p: Prediction, base: string) {
       el(
         "th",
         { scope: "row" },
-        teamLink(t, base),
+        teamLink(t),
         " ",
         el("span", { className: "record" }, `${t.wins}-${t.losses}`),
       ),
@@ -264,7 +265,7 @@ export function predictionBlock(p: Prediction, base: string) {
     )
 
   // who each team is likely without, and their chances to play: "IND:
-  // Haliburton 16% · Oubre 33% to play"
+  // Haliburton 16% · Oubre 33% to play", each name linking to his page
   const out = p.teams.filter(t => t.missing.length)
   const without = el(
     "p",
@@ -273,7 +274,15 @@ export function predictionBlock(p: Prediction, base: string) {
       ? out.flatMap((t, i) => [
           i ? el("br") : "",
           `${t.abbrev}: `,
-          t.missing.map(m => `${m.name} ${chance(m.play)}`).join(" · "),
+          ...t.missing.flatMap((m, j) => [
+            j ? " · " : "",
+            el(
+              "a",
+              { className: "player-link", href: playerUrl(m.id) },
+              m.name,
+            ),
+            ` ${chance(m.play)}`,
+          ]),
           " to play",
         ])
       : ["Both at full strength"]),

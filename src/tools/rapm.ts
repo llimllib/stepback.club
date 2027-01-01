@@ -13,6 +13,7 @@ import {
 } from "d3"
 import { metadata, read, readWhere } from "../kit/data"
 import { agate } from "../kit/frame"
+import { playerUrl } from "../kit/links"
 import {
   gutterWidth,
   lineLabels,
@@ -650,7 +651,15 @@ export const rapm: Tool<P, D> = {
       ss.flatMap((s, i) => {
         const e = ends[i]
         if (!e) return []
-        return [{ ...s, sub: e.sub, x: x.at(e.end.day.n), y: y(e.end.trend) }]
+        return [
+          {
+            ...s,
+            sub: e.sub,
+            x: x.at(e.end.day.n),
+            y: y(e.end.trend),
+            href: playerUrl(s.id),
+          },
+        ]
       }),
       plotW,
       plotH,

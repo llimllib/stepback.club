@@ -1,6 +1,7 @@
 // The players page as plain DOM: the question controls (season, day,
 // team, a name search) and the table, sortable by any number. Data:
 // load.ts. Design: docs/plans/2026-11-18-players-design.md
+import { playerUrl, teamUrl } from "../kit/links"
 import { hasAll, squash, terms } from "../kit/match"
 import { logoUrl, teamName } from "../kit/teams"
 import { el, signed } from "../team/render"
@@ -306,8 +307,6 @@ export function controls(on: (change: Partial<State>) => void): Controls {
 
 // --- the table
 
-const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
-
 // his team's logo, linking to its page: the team without a column of caps
 // abbreviations, and on a phone it stays with the name as the numbers
 // scroll. data-team is for scripts/players-check.mjs
@@ -322,11 +321,7 @@ function teamLogo(team: string) {
     loading: "lazy",
   })
   img.dataset.team = team
-  return el(
-    "a",
-    { href: `${base}team?team=${team}`, className: "logo", title: name },
-    img,
-  )
+  return el("a", { href: teamUrl(team), className: "logo", title: name }, img)
 }
 
 function playerCell(p: Player, season: number) {
@@ -340,7 +335,7 @@ function playerCell(p: Player, season: number) {
     el(
       "a",
       {
-        href: `${base}player?id=${p.player_id}&season=${season}`,
+        href: playerUrl(p.player_id, season),
         className: "player",
         title: `${p.name}'s page: his career, his yarapm by age, his games`,
       },

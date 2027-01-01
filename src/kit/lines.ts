@@ -30,6 +30,8 @@ export interface LineEnd {
   // where the line ends, in plot coordinates
   x: number
   y: number
+  // where the name links: a player's page (kit/links.ts)
+  href?: string
 }
 
 // the gutter's width for these names, given a way to measure text
@@ -111,7 +113,7 @@ export function lineLabels(
       .attr("stroke", e.color)
       .attr("stroke-width", 2.25)
       .attr("stroke-dasharray", e.dashed ? "4 2" : null)
-    plot
+    ;(e.href ? plot.append("a").attr("href", e.href) : plot)
       .append("text")
       .attr("x", lx)
       .attr("y", ly)

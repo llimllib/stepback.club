@@ -3,6 +3,7 @@
 import { extent, max, mean, scaleLinear, select } from "d3"
 import { headshotUrl, lookups, read } from "../kit/data"
 import { agate } from "../kit/frame"
+import { playerUrl } from "../kit/links"
 import { color, type } from "../kit/theme"
 import type { Body, Mark, Tool } from "../kit/tool"
 
@@ -265,7 +266,10 @@ export const playoffs: Tool<P, D> = {
         .attr("y", -imgH / 2)
         .attr("width", imgH * (260 / 190))
         .attr("height", imgH)
+      // the name links to the player's page
       row
+        .append("a")
+        .attr("href", playerUrl(pl.player_id, d.season))
         .append("text")
         .attr("x", tx)
         .attr("y", rowH > 34 ? -2 : 4)
