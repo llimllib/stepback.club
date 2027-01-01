@@ -1,0 +1,20 @@
+---
+import Base from "../layouts/Base.astro"
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
+---
+
+<Base title="Offensive fouls" description="offensive fouls">
+  <h1>Offensive fouls</h1>
+  <p class="lede">
+    Every team's offensive fouls drawn and committed from
+    <a href={`${base}notes/2027-01-01-offensive-fouls`}>the note</a>, to
+    annotate and export.
+  </p>
+  <div id="tool"></div>
+</Base>
+
+<script>
+  import { mount } from "../kit/mount"
+  import { offfouls } from "../sketches/offfouls"
+  mount(document.getElementById("tool")!, offfouls)
+</script>
