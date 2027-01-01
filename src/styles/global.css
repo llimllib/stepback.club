@@ -3121,7 +3121,8 @@ svg.frame a:hover text {
 /* the career table's On/off view: a season on few possessions is faint,
    its numbers mostly noise. The bars are .players's. See
    https://github.com/llimllib/stepback.club/issues/45 */
-.career tbody tr.thin > * {
+.career tbody tr.thin > *,
+.mates tbody tr.thin > * {
   opacity: 0.45;
 }
 
@@ -3171,6 +3172,40 @@ svg.frame a:hover text {
 }
 
 .onoff-factors + .onoff-factors {
+  margin-top: 1.2rem;
+}
+
+/* the teammates: as wide as their columns, not the page's. See
+   https://github.com/llimllib/stepback.club/issues/46 */
+table.mates {
+  width: auto;
+}
+
+.mates .name {
+  width: auto;
+  padding-right: 2rem;
+}
+
+/* his name over the teammates' column, set as their names are */
+.mates .groups .who {
+  text-align: left;
+  vertical-align: bottom;
+  font-family: var(--head);
+  font-size: 0.95rem;
+  letter-spacing: 0;
+}
+
+.mates .groups .who b {
+  font-weight: 600;
+}
+
+/* a head's lines, who's on and who's off, one over the other */
+.mates .cols th span {
+  display: block;
+}
+
+/* a traded player's teams' tables, apart */
+.mates-table + .mates-table {
   margin-top: 1.2rem;
 }
 

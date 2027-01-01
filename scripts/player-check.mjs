@@ -2,7 +2,8 @@
 // the table's views, a comparable from the URL and one added from the
 // chips, a career before yarapm (2013–14), a career that started before
 // it, an unknown id and the index, on/off (Zach Edey's, and a traded
-// player's), and yarapm, ESPN and on/off missing. Needs the
+// player's), teammates (a starter, a bench player, a traded player), and
+// yarapm, ESPN, on/off and segments missing. Needs the
 // dev server; an agent runs it as
 //
 //   node scripts/with-dev.mjs node scripts/player-check.mjs [id]
@@ -60,6 +61,15 @@ async function open(query, { width = 1100, block } = {}) {
   return page
 }
 
+// the teammates load as their section nears the screen: scroll to it and
+// wait for its table or its note
+async function mates(page) {
+  await page.locator("#teammates").scrollIntoViewIfNeeded()
+  await page.waitForSelector("#teammates + div :is(table.mates, .note)", {
+    timeout: 60_000,
+  })
+}
+
 const state = page => page.locator("#player").getAttribute("data-state")
 const count = (page, sel) => page.locator(sel).count()
 // what the page downloaded, in MB
@@ -89,6 +99,17 @@ for (const width of [1100, 390]) {
     (await count(page, ".onoff-factors table")) === 2,
     `${width}px: four factors on and off`,
   )
+  await mates(page)
+  check(
+    (await count(page, ".mates tbody tr")) >= 10,
+    `${width}px: every teammate (${await count(page, ".mates tbody tr")})`,
+  )
+  // not only the regulars: Tatum's include Baylor Scheierman
+  if (id === "1628369")
+    check(
+      (await page.locator(".mates").textContent()).includes("Scheierman"),
+      `${width}px: Tatum's teammates include Scheierman`,
+    )
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth > window.innerWidth,
   )
@@ -168,6 +189,14 @@ for (const width of [1100, 390]) {
     fullPage: true,
     clip: { x: 0, y: top - 10, width: 1100, height: bottom - top },
   })
+  // his teammates, counted as the segments count them: Cedric Coward
+  // first, on 660 of his 1,005 possessions as of Dec 21, 2026 (more since)
+  await mates(page)
+  const first = await page.locator(".mates tbody tr").first().textContent()
+  check(
+    first.includes("Cedric Coward"),
+    `teammates: Coward first (${first.slice(0, 40)})`,
+  )
   await page.locator("#season select").selectOption("2026")
   await page.waitForLoadState("networkidle")
   check(page.url().includes("season=2026"), "the season's selector: in the URL")
@@ -194,6 +223,28 @@ for (const width of [1100, 390]) {
   check(
     (await count(page, ".onoff-factors table")) === 4,
     "a traded player: four factors for each team",
+  )
+  await mates(page)
+  const heads = await page.locator(".mates .who").allTextContents()
+  check(
+    heads.join() === "James Harden with LAC,James Harden with CLE",
+    `a traded player: teammates for each team (${heads})`,
+  )
+  await page.close()
+}
+
+// a bench player (Payton Pritchard, 2025–26): his teammates, most
+// together first, none on the floor for more of his possessions than he was
+{
+  const page = await open("?id=1630202&season=2026")
+  await mates(page)
+  const shares = (
+    await page.locator(".mates tbody tr td:nth-of-type(2)").allTextContents()
+  ).map(t => parseInt(t))
+  check(
+    shares.length >= 10 &&
+      shares.every((x, i) => x >= 0 && x <= 100 && (!i || x <= shares[i - 1])),
+    `a bench player: ${shares.length} teammates, most first`,
   )
   await page.close()
 }
@@ -285,6 +336,7 @@ for (const [what, block] of [
   ["yarapm", "**/yarapm/**"],
   ["ESPN", "**/nba/espn/**"],
   ["on/off", "**/yarapm/onoff/**"],
+  ["segments", "**/yarapm/segments/**"],
 ]) {
   const page = await open(`?id=${id}`, { block })
   check((await state(page)) === "done", `without ${what}: loads`)
@@ -293,7 +345,15 @@ for (const [what, block] of [
     (await count(page, ".player-games tbody tr")) > 0,
     `without ${what}: games`,
   )
-  if (what !== "ESPN")
+  if (what === "segments") {
+    await mates(page)
+    check(
+      (await page.locator("#teammates + div").textContent()).includes(
+        "Couldn't load his teammates",
+      ),
+      "without segments: the teammates say so",
+    )
+  } else if (what !== "ESPN")
     check(
       (await page.locator("#player").textContent()).includes(
         "Couldn't load his on/off",

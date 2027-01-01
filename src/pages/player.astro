@@ -14,6 +14,7 @@ import Base from "../layouts/Base.astro"
   import { loadingText } from "../kit/mount"
   import { chartFrame, type Line } from "../player/chart"
   import { comparables } from "../player/comps"
+  import { teammates } from "../player/teammates"
   import { onoffCareer, onoffSeasons, THIN_POSS, type OnOff } from "../player/onoff"
   import {
     bio,
@@ -36,6 +37,7 @@ import Base from "../layouts/Base.astro"
     onoffRows,
     playerBand,
     playerIndex,
+    teammatesTable,
     viewTabs,
     views,
     type Sort,
@@ -190,6 +192,7 @@ import Base from "../layouts/Base.astro"
       actions.hidden = true
     }
     const onoffFactorsHolder = el("div")
+    const matesHolder = el("div", { className: "players-table" })
     // his on/off, once it's in: the career table's On/off view and the
     // season's four factors
     let onoffList: OnOff[] | undefined
@@ -341,6 +344,45 @@ import Base from "../layouts/Base.astro"
       onoffFactorsHolder.replaceChildren(onoffFactors(rows, s.season))
     }
 
+    // the teammates read a season's lineups (about 800KB), so not until
+    // the section is close to the screen; after that, with the season
+    let matesWanted = false
+    let loadedMates = 0
+    async function drawMates() {
+      if (!matesWanted) return
+      const n = ++loadedMates
+      if (!mine.length) {
+        matesHolder.replaceChildren(el("p", { className: "note" }, "No games yet."))
+        return
+      }
+      matesHolder.innerHTML = loadingText()
+      try {
+        const teams = await teammates(s.id, s.season)
+        if (n !== loadedMates) return
+        matesHolder.replaceChildren(
+          teammatesTable(
+            b!.name,
+            teams,
+            id => l.names.get(id) ?? id,
+            id => l.teams.get(s.season)?.get(id)?.abbrev ?? "",
+          ),
+        )
+      } catch (e) {
+        console.error(e)
+        if (n === loadedMates)
+          matesHolder.replaceChildren(el("p", { className: "note" }, "Couldn't load his teammates."))
+      }
+    }
+    new IntersectionObserver(
+      (entries, o) => {
+        if (!entries.some(e => e.isIntersecting)) return
+        o.disconnect()
+        matesWanted = true
+        drawMates()
+      },
+      { rootMargin: "600px" },
+    ).observe(matesHolder)
+
     let loadedGames = 0
     async function drawGames() {
       const n = ++loadedGames
@@ -372,6 +414,7 @@ import Base from "../layouts/Base.astro"
       drawTable()
       drawChart()
       drawOnOff()
+      drawMates()
       drawGames()
     }
 
@@ -391,6 +434,8 @@ import Base from "../layouts/Base.astro"
       seasonHead(seasonSelect),
       subhead("On/off", "on-off"),
       onoffFactorsHolder,
+      subhead("Teammates", "teammates"),
+      matesHolder,
       subhead("Games", "games"),
       gamesHolder,
       head("Key", "key"),
@@ -404,6 +449,7 @@ import Base from "../layouts/Base.astro"
           ["OpenRAPM", link("https://openrapm.com", "OpenRAPM"), "'s total for the season"],
           ["Net pts", link("https://espnanalytics.com/", "ESPN Analytics"), "' net points per 100 of his team's possessions, from 2018–19. Blank under 200 possessions. In the games, ESPN net points are the points he added in the game: offense, defense and their sum. yarapm doesn't rate single games"],
           ["On/off", "Raw, not a model: the points his team actually scored minus its opponents', per 100 possessions, with him on the floor and off it, in the regular season. Counted from the NBA's play-by-play, split into lineups by ", link("https://github.com/llimllib/yarapm/", "yarapm"), `, but not adjusted for anything. Off counts the games he missed for the team. Games whose lineups don't add up to the box score are left out. A traded player's teams are added together in the career table, and apart in the season. It's noisy: on 1,000 possessions on, a swing is give or take about 7 points per 100; under ${THIN_POSS} it's faint. A big swing can come from his teammates, his opponents or luck; yarapm's rating sorts out the first two`],
+          ["Teammates", `Everyone he shared the floor with that season, most possessions together first (under ${THIN_POSS} it's faint), over the same games as on/off, and his team's net rating per 100 with both on the floor, with only him, and with only the teammate. A rating credits players who play together for each other's minutes, so these are the players his is most tangled up with`],
           ["Opponents' 3P%", "A player has little say over how his opponents shoot threes, so a big gap on and off is mostly luck, and it tends to even out"],
           ["Age", "At the season's end"],
           ["Like him", "The players whose three seasons up to his age in the season picked were nearest his three: height, minutes, scoring, passing, rebounding, steals, blocks, threes and free throws per 100 possessions, usage, true shooting, and OpenRAPM's offense and defense, with height and OpenRAPM counting double. From 2009–10 on, with at least 1,000 minutes"],

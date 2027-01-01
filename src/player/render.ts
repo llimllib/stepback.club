@@ -7,6 +7,7 @@ import { lineStyle } from "../kit/lines"
 import { hasAll, squash, terms } from "../kit/match"
 import { el, signed } from "../team/render"
 import type { Comp } from "./comps"
+import type { TeamMates } from "./teammates"
 import type { Bio, Game, RatingDay, StatSeason } from "./load"
 import {
   factorKeys,
@@ -1267,5 +1268,136 @@ export function onoffFactors(rows: OnOffRow[], season: number) {
           : "",
       ]
     }),
+  )
+}
+
+// --- every teammate he shared the floor with in a season, most first,
+// and his team's net rating with both on, only him and only the teammate.
+// A pair on few possessions together is faint, as on/off is.
+// Data: teammates.ts. Design:
+// https://github.com/llimllib/stepback.club/issues/46
+
+// the columns' heads, a line each for who's on and who's off: `who` is
+// the player's surname, "Tatum on / teammate off"
+const mateCols = (who: string) => [
+  {
+    label: ["Poss"],
+    title: "His team's possessions with both of them on the floor",
+  },
+  {
+    label: ["Share"],
+    title: "The share of his possessions the teammate was on the floor for",
+  },
+  {
+    label: ["Both on"],
+    title: "His team's net rating per 100 with both of them on the floor",
+    opens: true,
+  },
+  {
+    label: [`${who} on`, "teammate off"],
+    title: `His team's net rating per 100 with ${who} on the floor and the teammate off`,
+  },
+  {
+    label: [`${who} off`, "teammate on"],
+    title: `His team's net rating per 100 with the teammate on the floor and ${who} off, including the games ${who} missed`,
+  },
+]
+
+// "Tatum" from "Jayson Tatum", "Gilgeous-Alexander" from "Shai
+// Gilgeous-Alexander", "Jackson Jr." from "Jaren Jackson Jr."
+export const surname = (name: string) =>
+  name.includes(" ") ? name.slice(name.indexOf(" ") + 1) : name
+
+const netCell = (v: number, first = false) =>
+  el("td", { className: cls("num", first && "opens", sign(v)) }, signed(v))
+
+// `full` is his name, which heads the teammates' column, so the table
+// says whose it is on its own: "Jaylen Brown with / Teammate", or for a
+// traded player a table a team, "James Harden with LAC"
+export function teammatesTable(
+  full: string,
+  teams: TeamMates[],
+  name: (id: string) => string,
+  abbrev: (teamId: string) => string,
+) {
+  const shown = teams.filter(t => t.mates.length)
+  if (!shown.length)
+    return el("p", { className: "note" }, "No teammates this season.")
+  return el(
+    "div",
+    {},
+    ...shown.map(t =>
+      el(
+        "div",
+        { className: "scroll mates-table" },
+        el(
+          "table",
+          { className: "players mates" },
+          el(
+            "thead",
+            {},
+            el(
+              "tr",
+              { className: "groups" },
+              el(
+                "td",
+                { colSpan: 3, className: "who" },
+                el("b", {}, full),
+                // a traded player's teams apart: "James Harden with LAC"
+                shown.length > 1
+                  ? ` with ${abbrev(t.teamId) || "his team"}`
+                  : " with",
+              ),
+              el(
+                "th",
+                { scope: "colgroup", colSpan: 3, className: "opens" },
+                "Net per 100",
+              ),
+            ),
+            el(
+              "tr",
+              { className: "cols" },
+              el("th", { scope: "col", className: "name" }, "Teammate"),
+              ...mateCols(surname(full)).map(c =>
+                el(
+                  "th",
+                  {
+                    scope: "col",
+                    title: c.title,
+                    className: c.opens ? "opens" : "",
+                  },
+                  ...c.label.map(line => el("span", {}, line)),
+                ),
+              ),
+            ),
+          ),
+          el(
+            "tbody",
+            {},
+            ...t.mates.map(m =>
+              el(
+                "tr",
+                m.poss < THIN_POSS
+                  ? {
+                      className: "thin",
+                      title: `Under ${THIN_POSS} possessions together: mostly noise`,
+                    }
+                  : {},
+                el(
+                  "th",
+                  { scope: "row", className: "name" },
+                  el("a", { href: playerUrl(m.id) }, name(m.id)),
+                ),
+                el("td", { className: "num" }, m.poss.toLocaleString("en-US")),
+                el("td", { className: "num" }, `${Math.round(m.share * 100)}%`),
+                netCell(m.both, true),
+                netCell(m.himOnly),
+                netCell(m.mateOnly),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
   )
 }
