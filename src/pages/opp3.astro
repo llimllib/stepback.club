@@ -1,0 +1,23 @@
+---
+import Base from "../layouts/Base.astro"
+const base = import.meta.env.BASE_URL.replace(/\/?$/, "/")
+---
+
+<Base
+  title="Opponents' 3P%"
+  description="The chart of every team's opponents' 3P% since 2014–15 from the note on the Celtics' defense, to annotate and export"
+>
+  <h1>Opponents' 3P%</h1>
+  <p class="lede">
+    The chart of every team's opponents' 3P% since 2014–15 from
+    <a href={`${base}notes/2027-01-01-opp3`}>the note</a>, to annotate and
+    export.
+  </p>
+  <div id="tool"></div>
+</Base>
+
+<script>
+  import { mount } from "../kit/mount"
+  import { opp3 } from "../sketches/opp3"
+  mount(document.getElementById("tool")!, opp3)
+</script>

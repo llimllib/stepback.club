@@ -13,6 +13,7 @@ export const sketches: Record<string, Sketch> = {
   luckrows: () => import("./luck").then(m => m.luckrows),
   cup: () => import("./cup").then(m => m.cup),
   offfouls: () => import("./offfouls").then(m => m.offfouls),
+  opp3: () => import("./opp3").then(m => m.opp3),
 }
 
 export type SketchName = keyof typeof sketches
